@@ -5,8 +5,11 @@ const NETWORK_TIMEOUT_MS = 3500;
 const ASSETS = [
   './',
   './index.html',
-  './manifest.json'
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png'
 ];
+
 
 function fetchWithTimeout(request, timeoutMs = NETWORK_TIMEOUT_MS) {
   const controller = new AbortController();
