@@ -1,13 +1,11 @@
 const CACHE_PREFIX = 'swim-stopwatch-';
-const CACHE_NAME = `${CACHE_PREFIX}v5.5`;
+const CACHE_NAME = `${CACHE_PREFIX}v5.6`;
 const NETWORK_TIMEOUT_MS = 3500;
 
 const ASSETS = [
   './',
   './index.html',
-  './manifest.json',
-  './icon-192.png',
-  './icon-512.png'
+  './manifest.json'
 ];
 
 
@@ -38,7 +36,6 @@ self.addEventListener('install', (event) => {
       )
     )
   );
-  // Sin self.skipWaiting() aquí: espera confirmación del botón "Actualizar ahora"
 });
 
 self.addEventListener('activate', (event) => {
@@ -65,7 +62,6 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
 
-  // Dejar pasar peticiones POST, APIs externas (Google Apps Script) y el propio sw.js
   if (
     req.method !== 'GET' ||
     url.origin !== self.location.origin ||
@@ -74,7 +70,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navegación y HTML: Network-First con timeout rápido y validación de respuesta
   if (req.mode === 'navigate' || url.pathname.endsWith('.html')) {
     event.respondWith(
       fetchWithTimeout(req)
@@ -96,7 +91,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Otros archivos locales (manifest, íconos, CSS/JS): Stale-While-Revalidate
   event.respondWith(
     caches.match(req).then((cachedRes) => {
       const networkFetch = fetch(req)
