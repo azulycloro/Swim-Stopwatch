@@ -8,12 +8,11 @@ const ASSETS = [
   './manifest.json'
 ];
 
-
-function fetchWithTimeout(request, timeoutMs = NETWORK_TIMEOUT_MS) {
+function fetchWithTimeout(request, timeoutMs = NETWORK_TIMEOUT_MS, extraInit = {}) {
   const controller = new AbortController();
   const timerId = setTimeout(() => controller.abort(), timeoutMs);
 
-  return fetch(request, { signal: controller.signal })
+  return fetch(request, Object.assign({ signal: controller.signal }, extraInit))
     .finally(() => clearTimeout(timerId));
 }
 
@@ -61,51 +60,66 @@ self.addEventListener('message', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
+  const scopePath = new URL(self.registration.scope).pathname;
 
   if (
     req.method !== 'GET' ||
     url.origin !== self.location.origin ||
+    !url.pathname.startsWith(scopePath) ||
     url.pathname.endsWith('/sw.js')
   ) {
     return;
   }
 
+  // Navegación y HTML: Network-First con timeout rápido y validación de caché HTTP
   if (req.mode === 'navigate' || url.pathname.endsWith('.html')) {
     event.respondWith(
-      fetchWithTimeout(req)
+      fetchWithTimeout(req, NETWORK_TIMEOUT_MS, { cache: 'no-cache' })
         .then((networkRes) => {
           if (isCacheableResponse(networkRes)) {
             const copy = networkRes.clone();
-            event.waitUntil(
-              caches.open(CACHE_NAME).then((cache) => cache.put(req, copy))
-            );
+            caches.open(CACHE_NAME)
+              .then((cache) => cache.put(req, copy))
+              .catch(() => {});
           }
           return networkRes;
         })
         .catch(() =>
-          caches.match(req)
-            .then((cached) => cached || caches.match('./index.html'))
-            .then((fallback) => fallback || caches.match('./'))
+          caches.open(CACHE_NAME).then((cache) =>
+            cache.match(req, { ignoreSearch: true })
+              .then((cached) => cached || cache.match('./index.html'))
+              .then((fallback) => fallback || cache.match('./'))
+              .then((res) => res || new Response('Sin conexión y sin caché disponible.', { status: 503 }))
+          )
         )
     );
     return;
   }
 
-  event.respondWith(
-    caches.match(req).then((cachedRes) => {
-      const networkFetch = fetch(req)
-        .then((networkRes) => {
-          if (isCacheableResponse(networkRes)) {
-            const copy = networkRes.clone();
-            event.waitUntil(
-              caches.open(CACHE_NAME).then((cache) => cache.put(req, copy))
-            );
-          }
-          return networkRes;
-        })
-        .catch(() => cachedRes);
-
-      return cachedRes || networkFetch;
+  // Otros recursos locales (manifest.json, etc.): Stale-While-Revalidate seguro
+  const cacheUpdatePromise = fetch(req)
+    .then((networkRes) => {
+      if (isCacheableResponse(networkRes)) {
+        const copy = networkRes.clone();
+        return caches.open(CACHE_NAME)
+          .then((cache) => cache.put(req, copy))
+          .then(() => networkRes);
+      }
+      return networkRes;
     })
+    .catch(() => null);
+
+  // Registro síncrono de waitUntil para que la actualización en segundo plano no lance InvalidStateError
+  event.waitUntil(cacheUpdatePromise);
+
+  event.respondWith(
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(req).then((cachedRes) => {
+        if (cachedRes) return cachedRes;
+        return cacheUpdatePromise.then((networkRes) =>
+          networkRes || new Response('', { status: 503, statusText: 'Offline' })
+        );
+      })
+    )
   );
 });
