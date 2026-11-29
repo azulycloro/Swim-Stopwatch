@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Swim Stopwatch - Entrenadores Pro v5.2 (PWA Avanzada)</title>
+<title>Swim Stopwatch - Entrenadores Pro v5.5 (PWA Avanzada)</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1a237e">
 <meta name="mobile-web-app-capable" content="yes">
@@ -248,7 +248,7 @@ body { display: flex; height: 100vh; background-color: #f0f4f8; overflow: hidden
     </div>
     <div class="footer-meta-item">
       <span>App:</span>
-      <strong>v5.4 (Pro)</strong>
+      <strong>v5.5 (Pro)</strong>
     </div>
     <div style="display: flex; align-items: center; gap: 6px;">
       <span id="sync-status-dot" class="synced" title="Estado de sincronización"></span>
@@ -461,6 +461,9 @@ let selectedSource = null;
 let lastBigButtonPressTime = 0;
 let clockRafId = null;
 let isSyncing = false;
+let localMutationVersion = 0;
+let dirtyHeatVersions = {};
+let pendingHeatReloadAfterDrag = false;
 window.isClearingData = false;
 
 /* ============================================================================
@@ -495,6 +498,30 @@ function getActiveApiToken() {
     : CONFIG_DEFAULT_API_TOKEN;
 }
 
+function markHeatDirty(heatId = SwimStore.state.currentHeatId) {
+  localMutationVersion++;
+  if (heatId !== null && heatId !== undefined && SwimStore.state.heatsData[heatId]) {
+    dirtyHeatVersions[String(heatId)] = localMutationVersion;
+  }
+  SwimStore.state.hasUnsyncedChanges = Object.keys(dirtyHeatVersions).length > 0;
+  if (SwimStore.state.hasUnsyncedChanges) {
+    updateSyncDotState("pending");
+  }
+}
+
+function markAllTimedHeatsDirty() {
+  localMutationVersion++;
+  for (const hId in SwimStore.state.heatsData) {
+    if (hasHeatTimes(SwimStore.state.heatsData[hId])) {
+      dirtyHeatVersions[String(hId)] = localMutationVersion;
+    }
+  }
+  SwimStore.state.hasUnsyncedChanges = Object.keys(dirtyHeatVersions).length > 0;
+  if (SwimStore.state.hasUnsyncedChanges) {
+    updateSyncDotState("pending");
+  }
+}
+
 function getSortedHeatIds(heatsMap = SwimStore.state.heatsData) {
   return Object.keys(heatsMap)
     .map(id => parseInt(id, 10))
@@ -517,6 +544,7 @@ function formatTime(ms) {
 function parseTimeToMs(timeStr) {
   if (!timeStr) return NaN;
   const clean = String(timeStr).trim().split(" ")[0].replace(",", ".");
+  if (!clean || clean === "-" || clean.startsWith("--")) return NaN;
   const parts = clean.split(":");
   let minutes = 0, seconds = 0, hundredths = 0;
 
@@ -551,7 +579,7 @@ function applyFormatting(inputEl) {
 
 function calculateSplitsForDistance(distance) {
   const distNum = parseInt(distance, 10);
-  if (distNum === 50) return 1;
+  if (distNum === 25 || distNum === 50) return 1;
   if (distNum === 100) return 2;
   if (distNum === 200 || distNum === 400) return 4;
   if (distNum === 800) return 8;
@@ -561,8 +589,8 @@ function calculateSplitsForDistance(distance) {
 
 function inferSplitsFromHeatName(heatName) {
   const text = String(heatName || "");
-  if (/\b4\s*x\s*(50|100|200)\s*m?\b/i.test(text)) return 4;
-  const match = text.match(/\b(50|100|200|400|800|1500)\s*m\b/i);
+  if (/\b4\s*x\s*(25|50|100|200)\s*m?\b/i.test(text)) return 4;
+  const match = text.match(/\b(25|50|100|200|400|800|1500)\s*m\b/i);
   return match ? calculateSplitsForDistance(match[1]) : 4;
 }
 
@@ -785,11 +813,10 @@ function clearAllPhotosFromIDB() {
   });
 }
 
-function autoSaveToStorage(markUnsynced = true, skipDomSnapshot = false) {
+function autoSaveToStorage(markUnsynced = true, skipDomSnapshot = false, targetHeatId = SwimStore.state.currentHeatId) {
   if (!skipDomSnapshot) saveCurrentHeatState();
   if (markUnsynced) {
-    SwimStore.state.hasUnsyncedChanges = true;
-    updateSyncDotState("pending");
+    markHeatDirty(targetHeatId);
   }
 
   const stateToSave = {
@@ -803,7 +830,9 @@ function autoSaveToStorage(markUnsynced = true, skipDomSnapshot = false) {
     totalHeatsCount: SwimStore.state.totalHeatsCount,
     activeLanes: SwimStore.state.activeLanes,
     cardIdCounter: SwimStore.state.cardIdCounter,
-    hasUnsyncedChanges: SwimStore.state.hasUnsyncedChanges
+    hasUnsyncedChanges: SwimStore.state.hasUnsyncedChanges,
+    dirtyHeatVersions: dirtyHeatVersions,
+    localMutationVersion: localMutationVersion
   };
 
   saveStateToIDB(stateToSave).then(() => {
@@ -843,6 +872,8 @@ function clearLocalStorage() {
         SwimStore.state.googleWebAppUrl = CONFIG_MASTER_URL;
         SwimStore.state.apiToken = CONFIG_DEFAULT_API_TOKEN;
         SwimStore.state.hasUnsyncedChanges = false;
+        dirtyHeatVersions = {};
+        localMutationVersion = 0;
 
         const cleanState = {
           tournamentName: SwimStore.state.tournamentName,
@@ -855,7 +886,9 @@ function clearLocalStorage() {
           totalHeatsCount: SwimStore.state.totalHeatsCount,
           activeLanes: SwimStore.state.activeLanes,
           cardIdCounter: 0,
-          hasUnsyncedChanges: false
+          hasUnsyncedChanges: false,
+          dirtyHeatVersions: {},
+          localMutationVersion: 0
         };
 
         saveStateToIDB(cleanState).then(() => location.reload()).catch(() => location.reload());
@@ -909,7 +942,7 @@ function handleBigButtonClick() {
     h.startEpoch = Date.now() - h.elapsedTime;
     startClockLoop();
     setBigButton("SPLIT", "#d32f2f");
-    autoSaveToStorage(true);
+    autoSaveToStorage(false);
   } else if (h.isRunning) {
     const currentMs = Math.max(0, performance.now() - h.startTime);
     const visibleRows = document.querySelectorAll(".lane-row");
@@ -928,7 +961,7 @@ function handleBigButtonClick() {
       }
     }
     createTimeCard(currentMs, null, true);
-    autoSaveToStorage(true);
+    autoSaveToStorage(false);
   } else if (h.isPaused) {
     resetClock();
   }
@@ -945,7 +978,7 @@ function stopClock() {
     document.getElementById("clock-display").innerText = formatTime(h.elapsedTime);
   }
   setBigButton("RESET", "#0288d1");
-  autoSaveToStorage(true);
+  autoSaveToStorage(false);
 }
 
 function resetClock() {
@@ -973,7 +1006,7 @@ function resetClock() {
   });
   renderLanes();
   renderPhotoPanel();
-  autoSaveToStorage(true);
+  autoSaveToStorage(false);
 }
 
 function setBigButton(text, bgColor) {
@@ -993,7 +1026,7 @@ function applyTimeOffset(offsetMs) {
   }
   document.getElementById("clock-display").innerText = formatTime(h.elapsedTime);
   closeOffsetModal();
-  autoSaveToStorage(true);
+  autoSaveToStorage(false);
 }
 
 function applyManualOffset() {
@@ -1007,7 +1040,7 @@ function applyManualOffset() {
 }
 
 /* ============================================================================
- * 5. SINCRONIZACIÓN BIDIRECCIONAL CON GOOGLE SHEETS (CON TOKEN)
+ * 5. SINCRONIZACIÓN BIDIRECCIONAL CON GOOGLE SHEETS (INCREMENTAL + SEGURA)
  * ============================================================================ */
 function updateSyncDotState(status) {
   const dot = document.getElementById("sync-status-dot");
@@ -1025,20 +1058,40 @@ function syncWithCloudBidirectional(forceUpload = false) {
   isSyncing = true;
   updateSyncDotState("pending");
 
-  const shouldUpload = forceUpload || SwimStore.state.hasUnsyncedChanges;
-  const isReadOnlyPull = !shouldUpload;
   const cleanHeatsData = {};
+  const sentVersions = {};
 
-  if (shouldUpload) {
+  if (forceUpload) {
     saveCurrentHeatState();
     for (const hId in SwimStore.state.heatsData) {
-      cleanHeatsData[hId] = {
-        name: SwimStore.state.heatsData[hId].name,
-        laneData: SwimStore.state.heatsData[hId].laneData
-      };
+      const heat = SwimStore.state.heatsData[hId];
+      if (dirtyHeatVersions[hId] || hasHeatTimes(heat)) {
+        cleanHeatsData[hId] = {
+          name: heat.name,
+          laneData: heat.laneData
+        };
+        if (dirtyHeatVersions[hId]) {
+          sentVersions[hId] = dirtyHeatVersions[hId];
+        }
+      }
+    }
+  } else if (Object.keys(dirtyHeatVersions).length > 0) {
+    saveCurrentHeatState();
+    for (const hId in dirtyHeatVersions) {
+      const heat = SwimStore.state.heatsData[hId];
+      if (heat) {
+        cleanHeatsData[hId] = {
+          name: heat.name,
+          laneData: heat.laneData
+        };
+        sentVersions[hId] = dirtyHeatVersions[hId];
+      } else {
+        delete dirtyHeatVersions[hId];
+      }
     }
   }
 
+  const hasPayloadToUpload = Object.keys(cleanHeatsData).length > 0;
   const payload = {
     token: getActiveApiToken(),
     tournamentName: SwimStore.state.tournamentName,
@@ -1049,7 +1102,7 @@ function syncWithCloudBidirectional(forceUpload = false) {
 
   const ind = document.getElementById("save-status-indicator");
   if (ind) {
-    ind.innerText = shouldUpload
+    ind.innerText = hasPayloadToUpload
       ? "☁️ Sincronizando cambios con la nube..."
       : "☁️ Buscando actualizaciones de otros...";
   }
@@ -1065,13 +1118,27 @@ function syncWithCloudBidirectional(forceUpload = false) {
     })
     .then(data => {
       if (data.result === "success") {
-        if (Array.isArray(data.rows)) {
-          processCloudRows(data.rows, isReadOnlyPull);
+        // Solo limpiar de dirtyHeatVersions las series que NO cambiaron mientras la petición estaba en vuelo
+        for (const hId in sentVersions) {
+          if (dirtyHeatVersions[hId] === sentVersions[hId]) {
+            delete dirtyHeatVersions[hId];
+          }
         }
-        SwimStore.state.hasUnsyncedChanges = false;
+        SwimStore.state.hasUnsyncedChanges = Object.keys(dirtyHeatVersions).length > 0;
+
+        if (Array.isArray(data.rows)) {
+          processCloudRows(data.rows);
+        }
+
         autoSaveToStorage(false, true);
-        if (ind) ind.innerText = "✓ Sincronizado OK";
-        updateSyncDotState("synced");
+
+        if (SwimStore.state.hasUnsyncedChanges) {
+          if (ind) ind.innerText = "✓ Guardado local (Nuevos cambios pendientes)";
+          updateSyncDotState("pending");
+        } else {
+          if (ind) ind.innerText = "✓ Sincronizado OK";
+          updateSyncDotState("synced");
+        }
       } else {
         const errMsg = data.message || data.error || "Respuesta inválida del servidor";
         if (String(errMsg).toLowerCase().includes("autorizado")) {
@@ -1096,7 +1163,139 @@ function syncToGoogleSheet() {
   syncWithCloudBidirectional(true);
 }
 
-function processCloudRows(rows, isReadOnlyPull = false) {
+function mergeCloudRowIntoStore(row, localTournament, activeOfficialInputId) {
+  if (!Array.isArray(row) || row.length < 9) return { changed: false, affectsCurrent: false };
+
+  const tName = row[1];
+  const heatName = row[4];
+  const laneNum = parseInt(row[5], 10);
+  const swimmerName = row[6];
+  const officialTimeFromCloud = String(row[7] || "").trim();
+  const splitsText = row[8];
+
+  if (!heatName || isNaN(laneNum) || laneNum < 0) return { changed: false, affectsCurrent: false };
+  if (normalizeText(tName) !== localTournament) return { changed: false, affectsCurrent: false };
+
+  let targetHeatId = null;
+  let createdHeat = false;
+
+  for (const hId in SwimStore.state.heatsData) {
+    if (normalizeText(SwimStore.state.heatsData[hId].name) === normalizeText(heatName)) {
+      targetHeatId = parseInt(hId, 10);
+      break;
+    }
+  }
+
+  if (targetHeatId === null) {
+    const inferredSplits = inferSplitsFromHeatName(heatName);
+    SwimStore.state.totalHeatsCount++;
+    targetHeatId = SwimStore.state.totalHeatsCount;
+    SwimStore.state.heatsData[targetHeatId] = createEmptyHeatState(heatName, inferredSplits);
+    createdHeat = true;
+  }
+
+  const heatObj = SwimStore.state.heatsData[targetHeatId];
+  const isHeatLocallyDirty = Boolean(dirtyHeatVersions[String(targetHeatId)]);
+  const fallbackSplits = heatObj.activeSplits || inferSplitsFromHeatName(heatName);
+
+  while (heatObj.laneData.length <= laneNum) {
+    heatObj.laneData.push(createEmptyLane(heatObj.laneData.length, fallbackSplits));
+  }
+
+  const targetLaneObj = heatObj.laneData.find(l => l.lane === laneNum);
+  if (!targetLaneObj) return { changed: createdHeat, affectsCurrent: false };
+
+  // Resguardar siempre tiempo sembrado y marca mínima locales
+  const preservedSeedTime = targetLaneObj.seedTime || "";
+  const preservedMarcaMinima = targetLaneObj.marcaMinima || "";
+  let laneModified = false;
+
+  // Completar nombre solo si el carril estaba vacío
+  if (
+    swimmerName &&
+    normalizeText(swimmerName) !== normalizeText(`Carril ${laneNum}`) &&
+    (!targetLaneObj.swimmerName || targetLaneObj.swimmerName.trim() === "")
+  ) {
+    targetLaneObj.swimmerName = String(swimmerName).trim();
+    laneModified = true;
+  }
+
+  let parsedCloudSplitsCount = 0;
+  let lastCloudSplitMs = 0;
+
+  // Sincronizar splits preservando posiciones (los huecos "-" se dejan como null)
+  if (splitsText) {
+    const rawTokens = String(splitsText).split(",").map(s => s.trim());
+
+    if (rawTokens.length > heatObj.activeSplits) {
+      heatObj.activeSplits = rawTokens.length;
+      heatObj.laneData.forEach(l => {
+        while (l.splits.length < heatObj.activeSplits) l.splits.push(null);
+      });
+    }
+
+    rawTokens.forEach((sStr, sIdx) => {
+      if (!sStr || sStr === "-" || sStr.startsWith("--")) return;
+      const cleanStr = sStr.split(" ")[0];
+      const ms = parseTimeToMs(cleanStr);
+      if (!isNaN(ms) && ms > 0) {
+        parsedCloudSplitsCount++;
+        lastCloudSplitMs = ms;
+        const existingSplit = targetLaneObj.splits[sIdx];
+        const isEmptySlot = !existingSplit || existingSplit.totalMs === null;
+        const canUpdateFromCloud = !isHeatLocallyDirty && existingSplit && existingSplit.totalMs !== ms;
+
+        if (isEmptySlot) {
+          SwimStore.state.cardIdCounter++;
+          targetLaneObj.splits[sIdx] = { totalMs: ms, cardId: `card-${SwimStore.state.cardIdCounter}` };
+          laneModified = true;
+        } else if (canUpdateFromCloud) {
+          existingSplit.totalMs = ms;
+          laneModified = true;
+        }
+      }
+    });
+  }
+
+  // Sincronizar tiempo Oficial si viene en la nube y no está en edición activa
+  const isEditingThisOfficialInput =
+    targetHeatId === SwimStore.state.currentHeatId &&
+    activeOfficialInputId === `official-input-${laneNum}`;
+
+  if (
+    !isEditingThisOfficialInput &&
+    officialTimeFromCloud &&
+    normalizeText(officialTimeFromCloud) !== "N/A"
+  ) {
+    const cloudOfficialMs = parseTimeToMs(officialTimeFromCloud);
+    if (!isNaN(cloudOfficialMs) && cloudOfficialMs > 0) {
+      const formattedCloudOfficial = formatTime(cloudOfficialMs);
+      const isProvisionalPartialTotal =
+        parsedCloudSplitsCount > 0 &&
+        parsedCloudSplitsCount < heatObj.activeSplits &&
+        Math.abs(cloudOfficialMs - lastCloudSplitMs) <= 10;
+
+      if (!isProvisionalPartialTotal) {
+        const localOfficial = (targetLaneObj.officialTime || "").trim();
+        if (localOfficial === "" || (!isHeatLocallyDirty && localOfficial !== formattedCloudOfficial)) {
+          targetLaneObj.officialTime = formattedCloudOfficial;
+          laneModified = true;
+        }
+      }
+    }
+  }
+
+  // Garantizar integridad de siembra y marca mínima
+  targetLaneObj.seedTime = preservedSeedTime;
+  targetLaneObj.marcaMinima = preservedMarcaMinima;
+
+  return {
+    changed: createdHeat || laneModified,
+    affectsCurrent: laneModified && targetHeatId === SwimStore.state.currentHeatId
+  };
+}
+
+function processCloudRows(rows) {
   let dataChanged = false;
   let currentHeatChanged = false;
   const localTournament = normalizeText(SwimStore.state.tournamentName);
@@ -1109,146 +1308,21 @@ function processCloudRows(rows, isReadOnlyPull = false) {
       : null;
 
   rows.forEach(row => {
-    if (!Array.isArray(row) || row.length < 9) return;
-    const tName = row[1];
-    const heatName = row[4];
-    const laneNum = parseInt(row[5], 10);
-    const swimmerName = row[6];
-    const officialTimeFromCloud = String(row[7] || "").trim();
-    const splitsText = row[8];
-
-    if (!heatName || isNaN(laneNum) || laneNum < 0) return;
-
-    if (normalizeText(tName) === localTournament) {
-      let targetHeatId = null;
-
-      for (const hId in SwimStore.state.heatsData) {
-        if (normalizeText(SwimStore.state.heatsData[hId].name) === normalizeText(heatName)) {
-          targetHeatId = parseInt(hId, 10);
-          break;
-        }
-      }
-
-      if (targetHeatId === null) {
-        const inferredSplits = inferSplitsFromHeatName(heatName);
-        SwimStore.state.totalHeatsCount++;
-        targetHeatId = SwimStore.state.totalHeatsCount;
-        SwimStore.state.heatsData[targetHeatId] = createEmptyHeatState(heatName, inferredSplits);
-        dataChanged = true;
-      }
-
-      const heatObj = SwimStore.state.heatsData[targetHeatId];
-      const fallbackSplits = heatObj.activeSplits || inferSplitsFromHeatName(heatName);
-      while (heatObj.laneData.length <= laneNum) {
-        heatObj.laneData.push(createEmptyLane(heatObj.laneData.length, fallbackSplits));
-      }
-
-      const targetLaneObj = heatObj.laneData.find(l => l.lane === laneNum);
-      if (targetLaneObj) {
-        // Resguardar explícitamente seedTime y marcaMinima existentes (nunca se borran ni sobrescriben)
-        const preservedSeedTime = targetLaneObj.seedTime || "";
-        const preservedMarcaMinima = targetLaneObj.marcaMinima || "";
-        let laneModified = false;
-
-        // Solo completar nombre si el carril estaba vacío (no altera nombres cargados de Programacion)
-        if (
-          swimmerName &&
-          normalizeText(swimmerName) !== normalizeText(`Carril ${laneNum}`) &&
-          (!targetLaneObj.swimmerName || targetLaneObj.swimmerName.trim() === "")
-        ) {
-          targetLaneObj.swimmerName = String(swimmerName).trim();
-          laneModified = true;
-        }
-
-        let parsedCloudSplitsCount = 0;
-        let lastCloudSplitMs = 0;
-
-        // Escribir únicamente splits válidos provenientes de la nube
-        if (splitsText) {
-          const splitStrings = String(splitsText)
-            .split(",")
-            .map(s => s.trim())
-            .filter(s => s !== "");
-
-          if (splitStrings.length > heatObj.activeSplits) {
-            heatObj.activeSplits = splitStrings.length;
-            heatObj.laneData.forEach(l => {
-              while (l.splits.length < heatObj.activeSplits) l.splits.push(null);
-            });
-          }
-
-          splitStrings.forEach((sStr, sIdx) => {
-            const cleanStr = sStr.split(" ")[0];
-            const ms = parseTimeToMs(cleanStr);
-            if (!isNaN(ms) && ms > 0) {
-              parsedCloudSplitsCount++;
-              lastCloudSplitMs = ms;
-              const existingSplit = targetLaneObj.splits[sIdx];
-              const isEmptySlot = !existingSplit || existingSplit.totalMs === null;
-              const shouldUpdateAdjustedSplit =
-                isReadOnlyPull && existingSplit && existingSplit.totalMs !== ms;
-
-              if (isEmptySlot || shouldUpdateAdjustedSplit) {
-                if (isEmptySlot) {
-                  SwimStore.state.cardIdCounter++;
-                  targetLaneObj.splits[sIdx] = { totalMs: ms, cardId: `card-${SwimStore.state.cardIdCounter}` };
-                } else {
-                  existingSplit.totalMs = ms;
-                }
-                laneModified = true;
-              }
-            }
-          });
-        }
-
-        // Escribir únicamente tiempo Oficial si viene en la nube y no está en edición activa
-        const isEditingThisOfficialInput =
-          targetHeatId === SwimStore.state.currentHeatId &&
-          activeOfficialInputId === `official-input-${laneNum}`;
-
-        if (
-          !isEditingThisOfficialInput &&
-          officialTimeFromCloud &&
-          normalizeText(officialTimeFromCloud) !== "N/A"
-        ) {
-          const cloudOfficialMs = parseTimeToMs(officialTimeFromCloud);
-          if (!isNaN(cloudOfficialMs) && cloudOfficialMs > 0) {
-            const formattedCloudOfficial = formatTime(cloudOfficialMs);
-            // Evita tomar como "Oficial" un total provisional de una carrera aún incompleta
-            const isProvisionalPartialTotal =
-              parsedCloudSplitsCount > 0 &&
-              parsedCloudSplitsCount < heatObj.activeSplits &&
-              Math.abs(cloudOfficialMs - lastCloudSplitMs) <= 10;
-
-            if (!isProvisionalPartialTotal) {
-              const localOfficial = (targetLaneObj.officialTime || "").trim();
-              if (localOfficial === "" || (isReadOnlyPull && localOfficial !== formattedCloudOfficial)) {
-                targetLaneObj.officialTime = formattedCloudOfficial;
-                laneModified = true;
-              }
-            }
-          }
-        }
-
-        // Garantizar integridad de siembra y marca mínima
-        targetLaneObj.seedTime = preservedSeedTime;
-        targetLaneObj.marcaMinima = preservedMarcaMinima;
-
-        if (laneModified) {
-          dataChanged = true;
-          if (targetHeatId === SwimStore.state.currentHeatId) {
-            currentHeatChanged = true;
-          }
-        }
-      }
-    }
+    const outcome = mergeCloudRowIntoStore(row, localTournament, activeOfficialInputId);
+    if (outcome.changed) dataChanged = true;
+    if (outcome.affectsCurrent) currentHeatChanged = true;
   });
 
   if (dataChanged) {
     renderHeatSelectOptions();
     document.getElementById("heat-select").value = SwimStore.state.currentHeatId;
+
     if (currentHeatChanged && !activeOfficialInputId) {
-      loadHeatState(SwimStore.state.currentHeatId);
+      if (touchDragElement) {
+        pendingHeatReloadAfterDrag = true;
+      } else {
+        loadHeatState(SwimStore.state.currentHeatId);
+      }
     }
     autoSaveToStorage(false, true);
   }
@@ -1434,6 +1508,8 @@ function parseAndApplyRosterData(rawText, options = {}) {
     SwimStore.state.heatsData = targetHeatsMap;
     SwimStore.state.totalHeatsCount = nextHeatCounter;
     SwimStore.state.cardIdCounter = 0;
+    SwimStore.state.hasUnsyncedChanges = false;
+    dirtyHeatVersions = {};
     selectedSource = null;
     document.getElementById("cards-pool").innerHTML = "";
   } else {
@@ -1461,7 +1537,7 @@ function parseAndApplyRosterData(rawText, options = {}) {
     loadHeatState(SwimStore.state.currentHeatId);
   }
 
-  autoSaveToStorage(!fromCloud, true);
+  autoSaveToStorage(false, true);
   closeRosterModal();
 
   const firstHeatName = sortedIds.length > 0 ? SwimStore.state.heatsData[sortedIds[0]].name : "";
@@ -1489,7 +1565,7 @@ function addHeat() {
   renderHeatSelectOptions();
   document.getElementById("heat-select").value = SwimStore.state.currentHeatId;
   loadHeatState(SwimStore.state.currentHeatId);
-  autoSaveToStorage(true);
+  autoSaveToStorage(false);
 }
 
 function renameCurrentHeat() {
@@ -1501,7 +1577,7 @@ function renameCurrentHeat() {
     renderHeatSelectOptions();
     document.getElementById("heat-select").value = SwimStore.state.currentHeatId;
     loadHeatState(SwimStore.state.currentHeatId);
-    autoSaveToStorage(true);
+    autoSaveToStorage(hasHeatTimes(h));
   }
 }
 
@@ -1581,6 +1657,8 @@ function deleteCurrentHeat() {
     }
     const currentIndex = sortedIds.indexOf(currentId);
     delete SwimStore.state.heatsData[currentId];
+    delete dirtyHeatVersions[String(currentId)];
+    SwimStore.state.hasUnsyncedChanges = Object.keys(dirtyHeatVersions).length > 0;
 
     const remainingIds = getSortedHeatIds();
     const nextIndex = Math.min(currentIndex, remainingIds.length - 1);
@@ -1589,7 +1667,7 @@ function deleteCurrentHeat() {
     renderHeatSelectOptions();
     document.getElementById("heat-select").value = SwimStore.state.currentHeatId;
     loadHeatState(SwimStore.state.currentHeatId);
-    autoSaveToStorage(true, true);
+    autoSaveToStorage(false, true);
   }
 }
 
@@ -1778,10 +1856,13 @@ function renderLanes() {
     offInput.value = laneObj.officialTime || "";
 
     offInput.onblur = (e) => {
+      const prevVal = laneObj.officialTime || "";
       applyFormatting(e.target);
       laneObj.officialTime = e.target.value;
       updateLaneHeaderColor(laneNum);
-      autoSaveToStorage(true);
+      if (laneObj.officialTime !== prevVal) {
+        autoSaveToStorage(true);
+      }
     };
     offInput.onkeydown = (e) => {
       if (e.key === "Enter") {
@@ -2049,8 +2130,7 @@ function editSwimmerInfo(laneNum) {
     const newSeed = prompt("Ingresa el tiempo de siembra (ej. 2:16.20):", laneObj.seedTime || "");
     if (newSeed !== null) laneObj.seedTime = newSeed.trim();
     renderLanes();
-    loadHeatState(SwimStore.state.currentHeatId);
-    autoSaveToStorage(true);
+    autoSaveToStorage(hasHeatTimes(h));
   }
 }
 
@@ -2129,6 +2209,11 @@ function handleTouchEnd(e) {
     else if (delBtn) executeDelete(touchDragElement);
   }
   touchDragElement = null;
+
+  if (pendingHeatReloadAfterDrag) {
+    pendingHeatReloadAfterDrag = false;
+    loadHeatState(SwimStore.state.currentHeatId);
+  }
 }
 
 function handleTouchCancel() {
@@ -2139,6 +2224,11 @@ function handleTouchCancel() {
     touchDragElement = null;
   }
   document.querySelectorAll(".drag-over").forEach(el => el.classList.remove("drag-over"));
+
+  if (pendingHeatReloadAfterDrag) {
+    pendingHeatReloadAfterDrag = false;
+    loadHeatState(SwimStore.state.currentHeatId);
+  }
 }
 
 function moveCloneAt(x, y) {
@@ -2249,7 +2339,7 @@ function executeDuplicate(sourceEl) {
   }
   if (timeMs > 0) {
     createTimeCard(timeMs);
-    autoSaveToStorage(true);
+    autoSaveToStorage(false);
   }
   if (selectedSource) { selectedSource.classList.remove("selected"); selectedSource = null; }
   document.querySelectorAll(".selected").forEach(c => c.classList.remove("selected"));
@@ -2257,6 +2347,7 @@ function executeDuplicate(sourceEl) {
 
 function executeDelete(sourceEl) {
   const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
+  let modifiedLane = false;
   if (sourceEl.classList.contains("time-card")) {
     sourceEl.remove();
   } else if (h && sourceEl.classList.contains("split-cell")) {
@@ -2266,11 +2357,12 @@ function executeDelete(sourceEl) {
     if (laneObj && laneObj.splits[splitIdx]) {
       laneObj.splits[splitIdx] = null;
       recalculateLaneByNumber(laneNum);
+      modifiedLane = true;
     }
   }
   if (selectedSource) { selectedSource.classList.remove("selected"); selectedSource = null; }
   document.querySelectorAll(".selected").forEach(c => c.classList.remove("selected"));
-  autoSaveToStorage(true);
+  autoSaveToStorage(modifiedLane);
 }
 
 function allowDrop(e) { e.preventDefault(); }
@@ -2642,6 +2734,10 @@ function closeSettings() {
 }
 
 function saveSettings() {
+  const prevTournament = SwimStore.state.tournamentName;
+  const prevSession = SwimStore.state.sessionType;
+  const prevCoach = SwimStore.state.coachName;
+
   SwimStore.state.tournamentName = document.getElementById("input-tournament-name").value.trim() || "Torneo";
   SwimStore.state.sessionType = document.getElementById("input-session-type").value;
   SwimStore.state.coachName = document.getElementById("input-coach").value.trim() || "Entrenador";
@@ -2667,10 +2763,19 @@ function saveSettings() {
     }
   }
 
+  const metadataChanged =
+    prevTournament !== SwimStore.state.tournamentName ||
+    prevSession !== SwimStore.state.sessionType ||
+    prevCoach !== SwimStore.state.coachName;
+
+  if (metadataChanged) {
+    markAllTimedHeatsDirty();
+  }
+
   updateMetaDisplays();
   renderLanes();
   closeSettings();
-  autoSaveToStorage(true);
+  autoSaveToStorage(false);
   alert("Configuración del Torneo guardada con éxito.");
 }
 
@@ -2782,6 +2887,9 @@ function importSessionJSON(event) {
         SwimStore.state.coachName = typeof parsed.coachName === "string" ? parsed.coachName : "Juan Albarracin";
         SwimStore.state.cardIdCounter = parseInt(parsed.cardIdCounter, 10) || 0;
 
+        dirtyHeatVersions = {};
+        markAllTimedHeatsDirty();
+
         ensureLaneOptionExists(SwimStore.state.activeLanes);
         document.getElementById("input-tournament-name").value = SwimStore.state.tournamentName;
         document.getElementById("input-session-type").value = SwimStore.state.sessionType;
@@ -2790,7 +2898,7 @@ function importSessionJSON(event) {
         renderHeatSelectOptions();
         document.getElementById("heat-select").value = SwimStore.state.currentHeatId;
         loadHeatState(SwimStore.state.currentHeatId);
-        autoSaveToStorage(true, true);
+        autoSaveToStorage(false, true);
         alert("¡Sesión cargada con éxito!");
       }
     } catch (err) {
@@ -2868,7 +2976,19 @@ async function initApp() {
         ? savedState.apiToken.trim()
         : CONFIG_DEFAULT_API_TOKEN;
       SwimStore.state.cardIdCounter = parseInt(savedState.cardIdCounter, 10) || 0;
-      SwimStore.state.hasUnsyncedChanges = Boolean(savedState.hasUnsyncedChanges);
+      localMutationVersion = parseInt(savedState.localMutationVersion, 10) || 0;
+
+      if (savedState.dirtyHeatVersions && typeof savedState.dirtyHeatVersions === "object") {
+        dirtyHeatVersions = {};
+        for (const hId in savedState.dirtyHeatVersions) {
+          if (SwimStore.state.heatsData[hId]) {
+            dirtyHeatVersions[hId] = Number(savedState.dirtyHeatVersions[hId]) || 1;
+          }
+        }
+      } else if (savedState.hasUnsyncedChanges) {
+        markAllTimedHeatsDirty();
+      }
+      SwimStore.state.hasUnsyncedChanges = Object.keys(dirtyHeatVersions).length > 0;
 
       if (Object.keys(SwimStore.state.heatsData).length === 0) {
         SwimStore.state.heatsData[1] = createEmptyHeatState("Prueba 1", 2);
