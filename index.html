@@ -1603,26 +1603,26 @@ function goToPreviousHeat() {
   }
 }
 
-function goToNextTargetHeat() {
+unction goToNextTargetHeat() {
   saveCurrentHeatState();
   const heatIds = getSortedHeatIds();
+  if (heatIds.length === 0) return;
+
   const currentIndex = heatIds.indexOf(SwimStore.state.currentHeatId);
   let targetHeatId = null;
 
-  for (const hId in SwimStore.state.heatsData) {
-    if (SwimStore.state.heatsData[hId].isRunning && parseInt(hId, 10) !== SwimStore.state.currentHeatId) {
-      targetHeatId = parseInt(hId, 10);
+  // 1. Prioridad máxima: ir a otra serie que tenga el cronómetro corriendo (en orden del programa)
+  for (let i = 0; i < heatIds.length; i++) {
+    const hId = heatIds[i];
+    if (hId !== SwimStore.state.currentHeatId && SwimStore.state.heatsData[hId].isRunning) {
+      targetHeatId = hId;
       break;
     }
   }
 
+  // 2. Próxima serie sin tiempo estrictamente hacia adelante desde la serie actual
   if (targetHeatId === null) {
-    let furthestTimedIndex = -1;
-    for (let i = 0; i < heatIds.length; i++) {
-      if (hasHeatTimes(SwimStore.state.heatsData[heatIds[i]])) furthestTimedIndex = i;
-    }
-    const searchStartIndex = Math.max(currentIndex, furthestTimedIndex) + 1;
-    for (let i = searchStartIndex; i < heatIds.length; i++) {
+    for (let i = currentIndex + 1; i < heatIds.length; i++) {
       if (!hasHeatTimes(SwimStore.state.heatsData[heatIds[i]])) {
         targetHeatId = heatIds[i];
         break;
@@ -1630,17 +1630,21 @@ function goToNextTargetHeat() {
     }
   }
 
+  // 3. Respaldo de navegación: si todas las series hacia adelante ya tienen tiempo, avanza 1 posición
+  // (Elimina este bloque si prefieres que se detenga con un aviso cuando no queden pruebas vacías adelante)
+  if (targetHeatId === null && currentIndex < heatIds.length - 1) {
+    targetHeatId = heatIds[currentIndex + 1];
+  }
+
   if (targetHeatId !== null) {
     SwimStore.state.currentHeatId = targetHeatId;
-    renderHeatSelectOptions();
     document.getElementById("heat-select").value = SwimStore.state.currentHeatId;
     loadHeatState(SwimStore.state.currentHeatId);
     autoSaveToStorage(false, true);
   } else {
-    alert("Estás en la última prueba disponible o no hay más pruebas por cronometrar hacia adelante.");
+    alert("Estás en la última prueba disponible.");
   }
 }
-
 function deleteCurrentHeat() {
   const sortedIds = getSortedHeatIds();
   if (sortedIds.length <= 1) {
