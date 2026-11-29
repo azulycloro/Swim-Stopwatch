@@ -3,15 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Swim Stopwatch - Entrenadores Pro v5.5 (PWA Avanzada)</title>
+<title>Swim Stopwatch - Entrenadores Pro v5.6 (PWA Avanzada)</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1a237e">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="SwimPro">
-<link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
-<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 body { display: flex; height: 100vh; background-color: #f0f4f8; overflow: hidden; touch-action: manipulation; }
@@ -248,7 +246,7 @@ body { display: flex; height: 100vh; background-color: #f0f4f8; overflow: hidden
     </div>
     <div class="footer-meta-item">
       <span>App:</span>
-      <strong>v5.5 (Pro)</strong>
+      <strong>v5.6 (Pro)</strong>
     </div>
     <div style="display: flex; align-items: center; gap: 6px;">
       <span id="sync-status-dot" class="synced" title="Estado de sincronización"></span>
@@ -1596,14 +1594,13 @@ function goToPreviousHeat() {
   const currentIndex = heatIds.indexOf(SwimStore.state.currentHeatId);
   if (currentIndex > 0) {
     SwimStore.state.currentHeatId = heatIds[currentIndex - 1];
-    renderHeatSelectOptions();
     document.getElementById("heat-select").value = SwimStore.state.currentHeatId;
     loadHeatState(SwimStore.state.currentHeatId);
     autoSaveToStorage(false, true);
   }
 }
 
-unction goToNextTargetHeat() {
+function goToNextTargetHeat() {
   saveCurrentHeatState();
   const heatIds = getSortedHeatIds();
   if (heatIds.length === 0) return;
@@ -1631,7 +1628,6 @@ unction goToNextTargetHeat() {
   }
 
   // 3. Respaldo de navegación: si todas las series hacia adelante ya tienen tiempo, avanza 1 posición
-  // (Elimina este bloque si prefieres que se detenga con un aviso cuando no queden pruebas vacías adelante)
   if (targetHeatId === null && currentIndex < heatIds.length - 1) {
     targetHeatId = heatIds[currentIndex + 1];
   }
@@ -1645,6 +1641,7 @@ unction goToNextTargetHeat() {
     alert("Estás en la última prueba disponible.");
   }
 }
+
 function deleteCurrentHeat() {
   const sortedIds = getSortedHeatIds();
   if (sortedIds.length <= 1) {
