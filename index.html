@@ -248,7 +248,7 @@ body { display: flex; height: 100vh; background-color: #f0f4f8; overflow: hidden
     </div>
     <div class="footer-meta-item">
       <span>App:</span>
-      <strong>v5.2 (Pro)</strong>
+      <strong>v5.4 (Pro)</strong>
     </div>
     <div style="display: flex; align-items: center; gap: 6px;">
       <span id="sync-status-dot" class="synced" title="Estado de sincronización"></span>
@@ -557,6 +557,13 @@ function calculateSplitsForDistance(distance) {
   if (distNum === 800) return 8;
   if (distNum === 1500) return 15;
   return 4;
+}
+
+function inferSplitsFromHeatName(heatName) {
+  const text = String(heatName || "");
+  if (/\b4\s*x\s*(50|100|200)\s*m?\b/i.test(text)) return 4;
+  const match = text.match(/\b(50|100|200|400|800|1500)\s*m\b/i);
+  return match ? calculateSplitsForDistance(match[1]) : 4;
 }
 
 function getFormattedTournamentLabel() {
@@ -1019,6 +1026,7 @@ function syncWithCloudBidirectional(forceUpload = false) {
   updateSyncDotState("pending");
 
   const shouldUpload = forceUpload || SwimStore.state.hasUnsyncedChanges;
+  const isReadOnlyPull = !shouldUpload;
   const cleanHeatsData = {};
 
   if (shouldUpload) {
@@ -1058,7 +1066,7 @@ function syncWithCloudBidirectional(forceUpload = false) {
     .then(data => {
       if (data.result === "success") {
         if (Array.isArray(data.rows)) {
-          processCloudRows(data.rows);
+          processCloudRows(data.rows, isReadOnlyPull);
         }
         SwimStore.state.hasUnsyncedChanges = false;
         autoSaveToStorage(false, true);
@@ -1088,10 +1096,17 @@ function syncToGoogleSheet() {
   syncWithCloudBidirectional(true);
 }
 
-function processCloudRows(rows) {
+function processCloudRows(rows, isReadOnlyPull = false) {
   let dataChanged = false;
+  let currentHeatChanged = false;
   const localTournament = normalizeText(SwimStore.state.tournamentName);
   if (!localTournament) return;
+
+  const activeEl = document.activeElement;
+  const activeOfficialInputId =
+    activeEl && activeEl.classList && activeEl.classList.contains("official-input")
+      ? activeEl.id
+      : null;
 
   rows.forEach(row => {
     if (!Array.isArray(row) || row.length < 9) return;
@@ -1099,6 +1114,7 @@ function processCloudRows(rows) {
     const heatName = row[4];
     const laneNum = parseInt(row[5], 10);
     const swimmerName = row[6];
+    const officialTimeFromCloud = String(row[7] || "").trim();
     const splitsText = row[8];
 
     if (!heatName || isNaN(laneNum) || laneNum < 0) return;
@@ -1108,36 +1124,52 @@ function processCloudRows(rows) {
 
       for (const hId in SwimStore.state.heatsData) {
         if (normalizeText(SwimStore.state.heatsData[hId].name) === normalizeText(heatName)) {
-          targetHeatId = hId;
+          targetHeatId = parseInt(hId, 10);
           break;
         }
       }
 
-      if (!targetHeatId) {
+      if (targetHeatId === null) {
+        const inferredSplits = inferSplitsFromHeatName(heatName);
         SwimStore.state.totalHeatsCount++;
         targetHeatId = SwimStore.state.totalHeatsCount;
-        SwimStore.state.heatsData[targetHeatId] = createEmptyHeatState(heatName, 4);
+        SwimStore.state.heatsData[targetHeatId] = createEmptyHeatState(heatName, inferredSplits);
         dataChanged = true;
       }
 
       const heatObj = SwimStore.state.heatsData[targetHeatId];
+      const fallbackSplits = heatObj.activeSplits || inferSplitsFromHeatName(heatName);
       while (heatObj.laneData.length <= laneNum) {
-        heatObj.laneData.push(createEmptyLane(heatObj.laneData.length, heatObj.activeSplits || 4));
+        heatObj.laneData.push(createEmptyLane(heatObj.laneData.length, fallbackSplits));
       }
 
       const targetLaneObj = heatObj.laneData.find(l => l.lane === laneNum);
       if (targetLaneObj) {
+        // Resguardar explícitamente seedTime y marcaMinima existentes (nunca se borran ni sobrescriben)
+        const preservedSeedTime = targetLaneObj.seedTime || "";
+        const preservedMarcaMinima = targetLaneObj.marcaMinima || "";
+        let laneModified = false;
+
+        // Solo completar nombre si el carril estaba vacío (no altera nombres cargados de Programacion)
         if (
           swimmerName &&
           normalizeText(swimmerName) !== normalizeText(`Carril ${laneNum}`) &&
           (!targetLaneObj.swimmerName || targetLaneObj.swimmerName.trim() === "")
         ) {
           targetLaneObj.swimmerName = String(swimmerName).trim();
-          dataChanged = true;
+          laneModified = true;
         }
 
+        let parsedCloudSplitsCount = 0;
+        let lastCloudSplitMs = 0;
+
+        // Escribir únicamente splits válidos provenientes de la nube
         if (splitsText) {
-          const splitStrings = String(splitsText).split(",").map(s => s.trim());
+          const splitStrings = String(splitsText)
+            .split(",")
+            .map(s => s.trim())
+            .filter(s => s !== "");
+
           if (splitStrings.length > heatObj.activeSplits) {
             heatObj.activeSplits = splitStrings.length;
             heatObj.laneData.forEach(l => {
@@ -1146,18 +1178,67 @@ function processCloudRows(rows) {
           }
 
           splitStrings.forEach((sStr, sIdx) => {
-            if (sStr !== "") {
-              const cleanStr = sStr.split(" ")[0];
-              const ms = parseTimeToMs(cleanStr);
-              if (!isNaN(ms) && ms > 0) {
-                if (!targetLaneObj.splits[sIdx] || targetLaneObj.splits[sIdx].totalMs === null) {
+            const cleanStr = sStr.split(" ")[0];
+            const ms = parseTimeToMs(cleanStr);
+            if (!isNaN(ms) && ms > 0) {
+              parsedCloudSplitsCount++;
+              lastCloudSplitMs = ms;
+              const existingSplit = targetLaneObj.splits[sIdx];
+              const isEmptySlot = !existingSplit || existingSplit.totalMs === null;
+              const shouldUpdateAdjustedSplit =
+                isReadOnlyPull && existingSplit && existingSplit.totalMs !== ms;
+
+              if (isEmptySlot || shouldUpdateAdjustedSplit) {
+                if (isEmptySlot) {
                   SwimStore.state.cardIdCounter++;
                   targetLaneObj.splits[sIdx] = { totalMs: ms, cardId: `card-${SwimStore.state.cardIdCounter}` };
-                  dataChanged = true;
+                } else {
+                  existingSplit.totalMs = ms;
                 }
+                laneModified = true;
               }
             }
           });
+        }
+
+        // Escribir únicamente tiempo Oficial si viene en la nube y no está en edición activa
+        const isEditingThisOfficialInput =
+          targetHeatId === SwimStore.state.currentHeatId &&
+          activeOfficialInputId === `official-input-${laneNum}`;
+
+        if (
+          !isEditingThisOfficialInput &&
+          officialTimeFromCloud &&
+          normalizeText(officialTimeFromCloud) !== "N/A"
+        ) {
+          const cloudOfficialMs = parseTimeToMs(officialTimeFromCloud);
+          if (!isNaN(cloudOfficialMs) && cloudOfficialMs > 0) {
+            const formattedCloudOfficial = formatTime(cloudOfficialMs);
+            // Evita tomar como "Oficial" un total provisional de una carrera aún incompleta
+            const isProvisionalPartialTotal =
+              parsedCloudSplitsCount > 0 &&
+              parsedCloudSplitsCount < heatObj.activeSplits &&
+              Math.abs(cloudOfficialMs - lastCloudSplitMs) <= 10;
+
+            if (!isProvisionalPartialTotal) {
+              const localOfficial = (targetLaneObj.officialTime || "").trim();
+              if (localOfficial === "" || (isReadOnlyPull && localOfficial !== formattedCloudOfficial)) {
+                targetLaneObj.officialTime = formattedCloudOfficial;
+                laneModified = true;
+              }
+            }
+          }
+        }
+
+        // Garantizar integridad de siembra y marca mínima
+        targetLaneObj.seedTime = preservedSeedTime;
+        targetLaneObj.marcaMinima = preservedMarcaMinima;
+
+        if (laneModified) {
+          dataChanged = true;
+          if (targetHeatId === SwimStore.state.currentHeatId) {
+            currentHeatChanged = true;
+          }
         }
       }
     }
@@ -1166,7 +1247,9 @@ function processCloudRows(rows) {
   if (dataChanged) {
     renderHeatSelectOptions();
     document.getElementById("heat-select").value = SwimStore.state.currentHeatId;
-    loadHeatState(SwimStore.state.currentHeatId);
+    if (currentHeatChanged && !activeOfficialInputId) {
+      loadHeatState(SwimStore.state.currentHeatId);
+    }
     autoSaveToStorage(false, true);
   }
 }
@@ -1328,9 +1411,15 @@ function parseAndApplyRosterData(rawText, options = {}) {
       while (l.splits.length < heatObj.activeSplits) l.splits.push(null);
     });
 
-    targetLaneObj.swimmerName = swimmerName;
-    targetLaneObj.seedTime = seedTime;
-    targetLaneObj.marcaMinima = marcaMinima;
+    if (startFresh) {
+      targetLaneObj.swimmerName = swimmerName;
+      targetLaneObj.seedTime = seedTime;
+      targetLaneObj.marcaMinima = marcaMinima;
+    } else {
+      if (swimmerName) targetLaneObj.swimmerName = swimmerName;
+      if (seedTime) targetLaneObj.seedTime = seedTime;
+      if (marcaMinima) targetLaneObj.marcaMinima = marcaMinima;
+    }
     importedCount++;
   });
 
@@ -1379,6 +1468,11 @@ function parseAndApplyRosterData(rawText, options = {}) {
   alert(
     `¡Programación cargada con éxito!\n• ${importedCount} nadadores en ${sortedIds.length} series.\n• Posicionado en: ${firstHeatName}`
   );
+
+  // Al cargar programación de la nube, trae de inmediato splits y oficiales existentes sin borrar siembras ni marcas mínimas
+  if (fromCloud && navigator.onLine) {
+    syncWithCloudBidirectional(false);
+  }
 }
 
 function addHeat() {
