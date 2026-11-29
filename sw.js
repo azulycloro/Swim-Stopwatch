@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'swim-stopwatch-';
-const CACHE_NAME = `${CACHE_PREFIX}v5.1`;
+const CACHE_NAME = `${CACHE_PREFIX}v5.2`;
 const NETWORK_TIMEOUT_MS = 3500;
 
 const ASSETS = [
