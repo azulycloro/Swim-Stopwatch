@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Swim Stopwatch - Entrenadores Pro v5.0 (PWA Avanzada)</title>
+<title>Swim Stopwatch - Entrenadores Pro v5.1 (PWA Avanzada)</title>
 <link rel="manifest" href="manifest.json">
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -29,6 +29,7 @@ body { display: flex; height: 100vh; background-color: #f0f4f8; overflow: hidden
 }
 .header-btn { padding: 10px; font-weight: bold; font-size: 15px; cursor: pointer; border: 1px solid #999; border-radius: 8px; background: #fff; box-shadow: 2px 2px 4px rgba(0,0,0,0.15); transition: background 0.15s, color 0.15s; display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex-shrink: 0; min-width: 44px; min-height: 44px; }
 .header-btn:hover { background: #e6e6e6; }
+.header-btn:disabled { opacity: 0.65; cursor: not-allowed; }
 .heat-container { display: flex; align-items: center; gap: 6px; background: #e8eaf6; padding: 6px 10px; border-radius: 8px; border: 1px solid #c5cae9; flex-shrink: 0; }
 #heat-select { padding: 8px 12px; font-weight: bold; font-size: 14px; border-radius: 6px; border: 1px solid #3f51b5; background: #fff; color: #1a237e; cursor: pointer; outline: none; min-width: 200px; max-width: 280px; }
 .header-btn.large-zone { padding: 10px 14px; font-size: 16px; font-weight: 800; border-width: 2px; }
@@ -62,7 +63,7 @@ body { display: flex; height: 100vh; background-color: #f0f4f8; overflow: hidden
 #lanes-container { display: flex; flex-direction: column; gap: 8px; width: max-content; min-width: 100%; }
 .lane-row { display: flex; align-items: stretch; gap: 8px; background: #fff; padding: 6px 8px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); width: 100%; overflow: visible; }
 
-.lane-sticky-group { display: flex; gap: 4px; position: sticky; left: 0; z-index: 10; flex-shrink: 0; align-items: stretch; }
+.lane-sticky-group { display: flex; gap: 4px; position: sticky; left: 0; z-index: 10; flex-shrink: 0; align-items: stretch; background: #fff; }
 
 .lane-play-btn { background: white; border: 1px solid transparent; color: #29b6f6; font-size: 28px; font-weight: bold; width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; opacity: 1; transition: opacity 0.15s, background 0.15s; border-radius: 4px; }
 .lane-play-btn:hover { opacity: 1; background: #f5f5f5; }
@@ -164,7 +165,7 @@ body { display: flex; height: 100vh; background-color: #f0f4f8; overflow: hidden
 .file-options-grid { display: flex; flex-direction: column; gap: 10px; margin-top: 5px; }
 .file-option-btn { width: 100%; padding: 12px 16px; text-align: left; border: 1px solid #ccc; background: #fff; font-size: 14px; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 10px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); transition: background 0.1s; }
 .file-option-btn:hover { background-color: #f8f9fa; }
-#image-modal.modal-content {
+#image-modal .modal-content {
   width: auto;
   max-width: 90vw;
   max-height: 90vh;
@@ -239,7 +240,7 @@ body { display: flex; height: 100vh; background-color: #f0f4f8; overflow: hidden
     </div>
     <div class="footer-meta-item">
       <span>App:</span>
-      <strong>v5.0 (Pro)</strong>
+      <strong>v5.1 (Pro)</strong>
     </div>
     <div style="display: flex; align-items: center; gap: 6px;">
       <span id="sync-status-dot" class="synced" title="Estado de sincronización"></span>
@@ -366,7 +367,7 @@ body { display: flex; height: 100vh; background-color: #f0f4f8; overflow: hidden
 <div class="modal" id="roster-modal">
   <div class="modal-content">
     <h3>Sincronizar Series y Nadadores</h3>
-    <p style="font-size: 11px; color: #555;">Importa un archivo CSV, pega los datos o cárgalos directamente desde tu Google Sheets (Pestaña Programacion, Columna M).</p>
+    <p style="font-size: 11px; color: #555;">Importa un archivo CSV, pega los datos o cárgalos directamente desde tu Google Sheets (Pestaña Programacion, Columna M). La descarga desde la nube reemplaza la programación previa.</p>
     <div class="form-group" style="background: #e3f2fd; padding: 12px; border-radius: 6px; border: 1px solid #bbdefb; margin-bottom: 5px;">
       <label style="color: #01579b; font-size: 13px;">☁️ 1. Carga Inteligente desde la Nube:</label>
       <button class="header-btn" id="btn-cloud-roster" style="width: 100%; background: #0288d1; color: white; border-color: #01579b; margin-top: 5px;" onclick="fetchRosterFromCloud()">
@@ -412,7 +413,15 @@ body { display: flex; height: 100vh; background-color: #f0f4f8; overflow: hidden
 </div>
 
 <script>
+/* ============================================================================
+ * 1. CONFIGURACIÓN GLOBAL Y ESTADO CENTRALIZADO
+ * ============================================================================ */
 const CONFIG_MASTER_URL = "https://script.google.com/macros/s/AKfycbzZdPeFatshoeMUr0KXZBC_OkesEfsK3dSg2orHMoPE0rEWU9yhuiVdkZWNOKghoewgnA/exec";
+const DB_NAME = "SwimStopwatchDB";
+const DB_VERSION = 2;
+const MAX_PHOTOS_PER_HEAT = 4;
+const MAX_PHOTO_DIMENSION = 1600;
+const PHOTO_JPEG_QUALITY = 0.78;
 
 const SwimStore = {
   state: {
@@ -430,6 +439,16 @@ const SwimStore = {
   }
 };
 
+let db = null;
+let selectedSource = null;
+let lastBigButtonPressTime = 0;
+let clockRafId = null;
+let isSyncing = false;
+window.isClearingData = false;
+
+/* ============================================================================
+ * 2. UTILIDADES DE TEXTO, TIEMPO Y VALIDACIÓN
+ * ============================================================================ */
 function normalizeText(text) {
   if (!text) return "";
   return String(text)
@@ -442,25 +461,542 @@ function normalizeText(text) {
     .toUpperCase();
 }
 
-function getSortedHeatIds() {
-  return Object.keys(SwimStore.state.heatsData)
-    .map(id => parseInt(id))
+function isValidHttpsUrl(urlStr) {
+  if (!urlStr || typeof urlStr !== "string") return false;
+  try {
+    const parsed = new URL(urlStr.trim());
+    return parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function getSortedHeatIds(heatsMap = SwimStore.state.heatsData) {
+  return Object.keys(heatsMap)
+    .map(id => parseInt(id, 10))
+    .filter(id => !isNaN(id) && heatsMap[id])
     .sort((a, b) => {
-      const nameA = SwimStore.state.heatsData[a].name;
-      const nameB = SwimStore.state.heatsData[b].name;
-      return nameA.localeCompare(nameB, undefined, { numeric: true, sensitivity: 'base' });
+      const nameA = heatsMap[a].name || "";
+      const nameB = heatsMap[b].name || "";
+      return nameA.localeCompare(nameB, undefined, { numeric: true, sensitivity: "base" });
     });
 }
 
-function syncWithCloudBidirectional() {
-  if (!SwimStore.state.googleWebAppUrl || !navigator.onLine) return;
+function formatTime(ms) {
+  const safeMs = Math.max(0, Number(ms) || 0);
+  const minutes = Math.floor(safeMs / 60000);
+  const seconds = Math.floor((safeMs % 60000) / 1000);
+  const hundredths = Math.floor((safeMs % 1000) / 10);
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(hundredths).padStart(2, "0")}`;
+}
 
-  updateSyncDotState('pending');
-  let cleanHeatsData = {};
+function parseTimeToMs(timeStr) {
+  if (!timeStr) return NaN;
+  const clean = String(timeStr).trim().split(" ")[0].replace(",", ".");
+  const parts = clean.split(":");
+  let minutes = 0, seconds = 0, hundredths = 0;
 
-  if (SwimStore.state.hasUnsyncedChanges) {
+  if (parts.length === 2) {
+    minutes = parseInt(parts[0], 10);
+    const secParts = parts[1].split(".");
+    seconds = parseInt(secParts[0], 10);
+    hundredths = parseInt((secParts[1] || "0").padEnd(2, "0").slice(0, 2), 10);
+  } else if (parts.length === 1) {
+    const secParts = parts[0].split(".");
+    seconds = parseInt(secParts[0], 10);
+    hundredths = parseInt((secParts[1] || "0").padEnd(2, "0").slice(0, 2), 10);
+  } else {
+    return NaN;
+  }
+
+  if (isNaN(minutes) || isNaN(seconds) || isNaN(hundredths)) return NaN;
+  return (minutes * 60000) + (seconds * 1000) + (hundredths * 10);
+}
+
+function applyFormatting(inputEl) {
+  let val = inputEl.value.trim();
+  if (!val) return;
+  val = val.replace(",", ".");
+  if (/^\d+$/.test(val)) {
+    if (val.length === 4) val = val.slice(0, 2) + "." + val.slice(2);
+    else if (val.length >= 5) val = val.slice(0, -4) + ":" + val.slice(-4, -2) + "." + val.slice(-2);
+  }
+  const ms = parseTimeToMs(val);
+  if (!isNaN(ms) && ms > 0) inputEl.value = formatTime(ms);
+}
+
+function calculateSplitsForDistance(distance) {
+  const distNum = parseInt(distance, 10);
+  if (distNum === 50) return 1;
+  if (distNum === 100) return 2;
+  if (distNum === 200 || distNum === 400) return 4;
+  if (distNum === 800) return 8;
+  if (distNum === 1500) return 15;
+  return 4;
+}
+
+function getFormattedTournamentLabel() {
+  const now = new Date();
+  const dd = String(now.getDate()).padStart(2, "0");
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const yy = String(now.getFullYear()).slice(-2);
+  const tName = (SwimStore.state.tournamentName || "Torneo").trim();
+  return `${tName}_${SwimStore.state.sessionType}_${dd}${mm}${yy}`;
+}
+
+function ensureLaneOptionExists(laneCount) {
+  const laneSelect = document.getElementById("input-lanes");
+  if (!laneSelect) return;
+  const count = Math.max(1, parseInt(laneCount, 10) || 1);
+  if (!Array.from(laneSelect.options).some(opt => parseInt(opt.value, 10) === count)) {
+    const newOpt = document.createElement("option");
+    newOpt.value = count;
+    newOpt.text = `${count} Carriles (Importado)`;
+    laneSelect.appendChild(newOpt);
+  }
+  laneSelect.value = count;
+}
+
+function createEmptyLane(laneNum, splitsCount) {
+  return {
+    lane: laneNum,
+    swimmerName: "",
+    seedTime: "",
+    marcaMinima: "",
+    splits: Array(splitsCount).fill(null),
+    officialTime: ""
+  };
+}
+
+function createEmptyHeatState(defaultName, initialSplits = 4, lanesCount = SwimStore.state.activeLanes) {
+  const safeLanes = Math.max(0, lanesCount);
+  const initialLanes = [];
+  for (let i = 0; i < safeLanes; i++) {
+    initialLanes.push(createEmptyLane(i, initialSplits));
+  }
+  return {
+    name: defaultName,
+    activeSplits: initialSplits,
+    isRunning: false,
+    isPaused: false,
+    startTime: 0,
+    startEpoch: 0,
+    elapsedTime: 0,
+    cards: [],
+    laneData: initialLanes,
+    hiddenLanes: [],
+    attachedPhotos: []
+  };
+}
+
+function hasHeatTimes(heatObj) {
+  if (!heatObj) return false;
+  if (heatObj.cards && heatObj.cards.length > 0) return true;
+  if (heatObj.elapsedTime > 0 || heatObj.isRunning) return true;
+  if (!Array.isArray(heatObj.laneData)) return false;
+  for (let i = 0; i < heatObj.laneData.length; i++) {
+    const lane = heatObj.laneData[i];
+    if (lane.officialTime && lane.officialTime.trim() !== "") return true;
+    if (Array.isArray(lane.splits) && lane.splits.some(s => s !== null && s.totalMs !== null)) return true;
+  }
+  return false;
+}
+
+function hasAnyRecordedTimes() {
+  return Object.values(SwimStore.state.heatsData).some(hasHeatTimes);
+}
+
+function isDefaultEmptyHeatOnly() {
+  const keys = Object.keys(SwimStore.state.heatsData);
+  if (keys.length !== 1) return false;
+  const heat = SwimStore.state.heatsData[keys[0]];
+  if (!heat || normalizeText(heat.name) !== "PRUEBA 1") return false;
+  if (hasHeatTimes(heat)) return false;
+  if (heat.attachedPhotos && heat.attachedPhotos.length > 0) return false;
+  return !heat.laneData.some(l => l.swimmerName && l.swimmerName.trim() !== "");
+}
+
+function sanitizeLoadedHeats(heatsData) {
+  const clean = {};
+  for (const hId in heatsData) {
+    const h = heatsData[hId];
+    if (!h || typeof h !== "object") continue;
+    const activeSplits = Math.max(1, parseInt(h.activeSplits, 10) || 4);
+    const laneData = Array.isArray(h.laneData) ? h.laneData.map((lane, idx) => ({
+      lane: typeof lane.lane === "number" ? lane.lane : idx,
+      swimmerName: typeof lane.swimmerName === "string" ? lane.swimmerName : "",
+      seedTime: typeof lane.seedTime === "string" ? lane.seedTime : "",
+      marcaMinima: typeof lane.marcaMinima === "string" ? lane.marcaMinima : "",
+      splits: Array.isArray(lane.splits)
+        ? lane.splits.slice(0, activeSplits).concat(Array(Math.max(0, activeSplits - lane.splits.length)).fill(null))
+        : Array(activeSplits).fill(null),
+      officialTime: typeof lane.officialTime === "string" ? lane.officialTime : ""
+    })) : [];
+
+    const heatObj = {
+      name: typeof h.name === "string" && h.name.trim() ? h.name : `Prueba ${hId}`,
+      activeSplits,
+      isRunning: Boolean(h.isRunning),
+      isPaused: Boolean(h.isPaused),
+      startTime: Number(h.startTime) || 0,
+      startEpoch: Number(h.startEpoch) || 0,
+      elapsedTime: Math.max(0, Number(h.elapsedTime) || 0),
+      cards: Array.isArray(h.cards) ? h.cards : [],
+      laneData,
+      hiddenLanes: Array.isArray(h.hiddenLanes) ? h.hiddenLanes : [],
+      attachedPhotos: Array.isArray(h.attachedPhotos) ? h.attachedPhotos : []
+    };
+
+    // Recalibrar cronómetro si quedó corriendo antes de una recarga
+    if (heatObj.isRunning) {
+      if (heatObj.startEpoch > 0) {
+        heatObj.elapsedTime = Math.max(0, Date.now() - heatObj.startEpoch);
+      } else {
+        heatObj.startEpoch = Date.now() - heatObj.elapsedTime;
+      }
+      heatObj.startTime = performance.now() - heatObj.elapsedTime;
+    }
+
+    clean[hId] = heatObj;
+  }
+  return clean;
+}
+
+/* ============================================================================
+ * 3. CAPA DE PERSISTENCIA OFFLINE (INDEXEDDB)
+ * ============================================================================ */
+function initIndexedDB() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onerror = (event) => reject(event.target.error);
+    request.onsuccess = (event) => {
+      db = event.target.result;
+      resolve(db);
+    };
+    request.onupgradeneeded = (event) => {
+      const database = event.target.result;
+      if (!database.objectStoreNames.contains("sessions")) {
+        database.createObjectStore("sessions", { keyPath: "id" });
+      }
+      if (!database.objectStoreNames.contains("outbox")) {
+        database.createObjectStore("outbox", { keyPath: "id", autoIncrement: true });
+      }
+      if (!database.objectStoreNames.contains("photos")) {
+        database.createObjectStore("photos", { keyPath: "id" });
+      }
+    };
+  });
+}
+
+function saveStateToIDB(stateObj) {
+  if (!db) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(["sessions"], "readwrite");
+    const store = transaction.objectStore("sessions");
+    const record = Object.assign({}, stateObj, { id: "current_session" });
+    const request = store.put(record);
+    request.onsuccess = () => resolve();
+    request.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function loadStateFromIDB() {
+  if (!db) return Promise.resolve(null);
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(["sessions"], "readonly");
+    const store = transaction.objectStore("sessions");
+    const request = store.get("current_session");
+    request.onsuccess = (e) => resolve(e.target.result);
+    request.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function savePhotoToIDB(photoObj) {
+  if (!db) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(["photos"], "readwrite");
+    const store = transaction.objectStore("photos");
+    const request = store.put(photoObj);
+    request.onsuccess = () => resolve();
+    request.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function getPhotoFromIDB(photoId) {
+  if (!db) return Promise.resolve(null);
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(["photos"], "readonly");
+    const store = transaction.objectStore("photos");
+    const request = store.get(photoId);
+    request.onsuccess = (e) => resolve(e.target.result);
+    request.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function deletePhotoFromIDB(photoId) {
+  if (!db || !photoId) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(["photos"], "readwrite");
+    const store = transaction.objectStore("photos");
+    const request = store.delete(photoId);
+    request.onsuccess = () => resolve();
+    request.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function clearAllPhotosFromIDB() {
+  if (!db) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(["photos"], "readwrite");
+    const store = transaction.objectStore("photos");
+    const request = store.clear();
+    request.onsuccess = () => resolve();
+    request.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function autoSaveToStorage(markUnsynced = true, skipDomSnapshot = false) {
+  if (!skipDomSnapshot) saveCurrentHeatState();
+  if (markUnsynced) {
+    SwimStore.state.hasUnsyncedChanges = true;
+    updateSyncDotState("pending");
+  }
+
+  const stateToSave = {
+    tournamentName: SwimStore.state.tournamentName,
+    sessionType: SwimStore.state.sessionType,
+    coachName: SwimStore.state.coachName,
+    googleWebAppUrl: SwimStore.state.googleWebAppUrl,
+    heatsData: SwimStore.state.heatsData,
+    currentHeatId: SwimStore.state.currentHeatId,
+    totalHeatsCount: SwimStore.state.totalHeatsCount,
+    activeLanes: SwimStore.state.activeLanes,
+    cardIdCounter: SwimStore.state.cardIdCounter,
+    hasUnsyncedChanges: SwimStore.state.hasUnsyncedChanges
+  };
+
+  saveStateToIDB(stateToSave).then(() => {
+    const ind = document.getElementById("save-status-indicator");
+    if (ind && !isSyncing) {
+      ind.innerText = SwimStore.state.hasUnsyncedChanges
+        ? "✓ Guardado local (Cambios pendientes de nube)"
+        : "✓ Guardado local sincronizado";
+    }
+  }).catch(err => {
+    console.warn("Fallo al guardar en IndexedDB:", err);
+  });
+}
+
+function clearLocalStorage() {
+  if (!confirm("¿Estás seguro de borrar todos los datos acumulados, INCLUYENDO FOTOGRAFÍAS, en esta base de datos local?")) {
+    return;
+  }
+  window.isClearingData = true;
+  stopClockLoop();
+
+  if (db) {
+    try {
+      const transaction = db.transaction(["sessions", "outbox", "photos"], "readwrite");
+      transaction.objectStore("sessions").clear();
+      transaction.objectStore("outbox").clear();
+      transaction.objectStore("photos").clear();
+
+      transaction.oncomplete = () => {
+        SwimStore.state.activeLanes = 1;
+        SwimStore.state.heatsData = { 1: createEmptyHeatState("Prueba 1", 4, 1) };
+        SwimStore.state.currentHeatId = 1;
+        SwimStore.state.totalHeatsCount = 1;
+        SwimStore.state.tournamentName = "";
+        SwimStore.state.coachName = "";
+        SwimStore.state.sessionType = "Finales";
+        SwimStore.state.googleWebAppUrl = CONFIG_MASTER_URL;
+        SwimStore.state.hasUnsyncedChanges = false;
+
+        const cleanState = {
+          tournamentName: SwimStore.state.tournamentName,
+          sessionType: SwimStore.state.sessionType,
+          coachName: SwimStore.state.coachName,
+          googleWebAppUrl: SwimStore.state.googleWebAppUrl,
+          heatsData: SwimStore.state.heatsData,
+          currentHeatId: SwimStore.state.currentHeatId,
+          totalHeatsCount: SwimStore.state.totalHeatsCount,
+          activeLanes: SwimStore.state.activeLanes,
+          cardIdCounter: 0,
+          hasUnsyncedChanges: false
+        };
+
+        saveStateToIDB(cleanState).then(() => location.reload()).catch(() => location.reload());
+      };
+      transaction.onerror = () => location.reload();
+    } catch (err) {
+      location.reload();
+    }
+  } else {
+    location.reload();
+  }
+}
+
+/* ============================================================================
+ * 4. MOTOR DE RELOJ (SIN DRIFT, BASADO EN RAF + EPOCH)
+ * ============================================================================ */
+function startClockLoop() {
+  if (clockRafId !== null) return;
+  const tick = () => {
+    const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
+    if (!h || !h.isRunning) {
+      clockRafId = null;
+      return;
+    }
+    h.elapsedTime = Math.max(0, performance.now() - h.startTime);
+    document.getElementById("clock-display").innerText = formatTime(h.elapsedTime);
+    clockRafId = requestAnimationFrame(tick);
+  };
+  clockRafId = requestAnimationFrame(tick);
+}
+
+function stopClockLoop() {
+  if (clockRafId !== null) {
+    cancelAnimationFrame(clockRafId);
+    clockRafId = null;
+  }
+}
+
+function handleBigButtonClick() {
+  const now = performance.now();
+  if (now - lastBigButtonPressTime < 40) return;
+  lastBigButtonPressTime = now;
+
+  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
+  if (!h) return;
+
+  if (!h.isRunning && !h.isPaused) {
+    h.isRunning = true;
+    h.isPaused = false;
+    h.startTime = performance.now() - h.elapsedTime;
+    h.startEpoch = Date.now() - h.elapsedTime;
+    startClockLoop();
+    setBigButton("SPLIT", "#d32f2f");
+    autoSaveToStorage(true);
+  } else if (h.isRunning) {
+    const currentMs = Math.max(0, performance.now() - h.startTime);
+    const visibleRows = document.querySelectorAll(".lane-row");
+    if (visibleRows.length === 1) {
+      const singleLaneNum = parseInt(visibleRows[0].dataset.laneNumber, 10);
+      const laneObj = h.laneData.find(l => l.lane === singleLaneNum);
+      if (laneObj) {
+        const emptyIndex = laneObj.splits.findIndex(s => s === null);
+        if (emptyIndex !== -1) {
+          SwimStore.state.cardIdCounter++;
+          laneObj.splits[emptyIndex] = { totalMs: currentMs, cardId: `card-${SwimStore.state.cardIdCounter}` };
+          recalculateLaneByNumber(singleLaneNum);
+          autoSaveToStorage(true);
+          return;
+        }
+      }
+    }
+    createTimeCard(currentMs, null, true);
+    autoSaveToStorage(true);
+  } else if (h.isPaused) {
+    resetClock();
+  }
+}
+
+function stopClock() {
+  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
+  if (!h) return;
+  if (h.isRunning) {
+    h.elapsedTime = Math.max(0, performance.now() - h.startTime);
+    stopClockLoop();
+    h.isRunning = false;
+    h.isPaused = true;
+    document.getElementById("clock-display").innerText = formatTime(h.elapsedTime);
+  }
+  setBigButton("RESET", "#0288d1");
+  autoSaveToStorage(true);
+}
+
+function resetClock() {
+  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
+  if (!h) return;
+  stopClockLoop();
+  h.isRunning = false;
+  h.isPaused = false;
+  h.startTime = 0;
+  h.startEpoch = 0;
+  h.elapsedTime = 0;
+  document.getElementById("clock-display").innerText = "00:00.00";
+  setBigButton("START", "#2e7d32");
+  document.getElementById("cards-pool").innerHTML = "";
+  h.cards = [];
+
+  if (Array.isArray(h.attachedPhotos) && h.attachedPhotos.length > 0) {
+    h.attachedPhotos.forEach(p => deletePhotoFromIDB(p.id).catch(() => {}));
+  }
+  h.attachedPhotos = [];
+
+  h.laneData.forEach(l => {
+    l.splits = Array(h.activeSplits).fill(null);
+    l.officialTime = "";
+  });
+  renderLanes();
+  renderPhotoPanel();
+  autoSaveToStorage(true);
+}
+
+function setBigButton(text, bgColor) {
+  document.getElementById("big-button-label").innerText = text;
+  document.getElementById("big-button-container").style.background = bgColor;
+}
+
+function applyTimeOffset(offsetMs) {
+  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
+  if (!h) return;
+  if (h.isRunning) {
+    h.startTime -= offsetMs;
+    h.startEpoch -= offsetMs;
+    h.elapsedTime = Math.max(0, performance.now() - h.startTime);
+  } else {
+    h.elapsedTime = Math.max(0, h.elapsedTime + offsetMs);
+  }
+  document.getElementById("clock-display").innerText = formatTime(h.elapsedTime);
+  closeOffsetModal();
+  autoSaveToStorage(true);
+}
+
+function applyManualOffset() {
+  const inputEl = document.getElementById("manual-offset-input");
+  const secondsVal = parseFloat(inputEl.value);
+  if (!isNaN(secondsVal) && secondsVal > 0) {
+    applyTimeOffset(Math.round(secondsVal * 1000));
+  } else {
+    alert("Por favor ingresa una cantidad válida de segundos.");
+  }
+}
+
+/* ============================================================================
+ * 5. SINCRONIZACIÓN BIDIRECCIONAL CON GOOGLE SHEETS
+ * ============================================================================ */
+function updateSyncDotState(status) {
+  const dot = document.getElementById("sync-status-dot");
+  if (!dot) return;
+  dot.className = "";
+  if (status === "synced") dot.classList.add("synced");
+  else if (status === "pending") dot.classList.add("pending");
+}
+
+function syncWithCloudBidirectional(forceUpload = false) {
+  const url = SwimStore.state.googleWebAppUrl;
+  if (isSyncing || !isValidHttpsUrl(url) || !navigator.onLine) return;
+
+  isSyncing = true;
+  updateSyncDotState("pending");
+
+  const shouldUpload = forceUpload || SwimStore.state.hasUnsyncedChanges;
+  const cleanHeatsData = {};
+
+  if (shouldUpload) {
     saveCurrentHeatState();
-    for (let hId in SwimStore.state.heatsData) {
+    for (const hId in SwimStore.state.heatsData) {
       cleanHeatsData[hId] = {
         name: SwimStore.state.heatsData[hId].name,
         laneData: SwimStore.state.heatsData[hId].laneData
@@ -475,53 +1011,68 @@ function syncWithCloudBidirectional() {
     heats: cleanHeatsData
   };
 
-  const ind = document.getElementById('save-status-indicator');
-  if (ind) ind.innerText = SwimStore.state.hasUnsyncedChanges ? "☁️ Sincronizando cambios con la nube..." : "☁ Buscando actualizaciones de otros...";
+  const ind = document.getElementById("save-status-indicator");
+  if (ind) {
+    ind.innerText = shouldUpload
+      ? "☁️ Sincronizando cambios con la nube..."
+      : "☁️ Buscando actualizaciones de otros...";
+  }
 
-  fetch(SwimStore.state.googleWebAppUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain' },
+  fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain" },
     body: JSON.stringify(payload)
   })
-  .then(response => response.json())
-  .then(data => {
-    if (data.result === "success" && data.rows) {
-      processCloudRows(data.rows);
-      SwimStore.state.hasUnsyncedChanges = false;
-      if (ind) ind.innerText = "✓ Sincronizado OK";
-      setTimeout(() => { updateSyncDotState('synced'); }, 3000);
-    }
-  })
-  .catch(err => {
-    console.warn("Error en sync bidireccional:", err);
-    if (ind) ind.innerText = "⚠️ Modo Offline (Cambios pendientes)";
-    setTimeout(() => { updateSyncDotState('pending'); }, 3000);
-  });
+    .then(response => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.json();
+    })
+    .then(data => {
+      if (data.result === "success") {
+        if (Array.isArray(data.rows)) {
+          processCloudRows(data.rows);
+        }
+        SwimStore.state.hasUnsyncedChanges = false;
+        autoSaveToStorage(false, true);
+        if (ind) ind.innerText = "✓ Sincronizado OK";
+        updateSyncDotState("synced");
+      } else {
+        throw new Error(data.error || "Respuesta inválida del servidor");
+      }
+    })
+    .catch(err => {
+      console.warn("Error en sync bidireccional:", err);
+      if (ind) ind.innerText = "⚠️ Modo Offline (Cambios pendientes)";
+      updateSyncDotState("pending");
+    })
+    .finally(() => {
+      isSyncing = false;
+    });
 }
 
-function updateSyncDotState(status) {
-  const dot = document.getElementById('sync-status-dot');
-  if (!dot) return;
-  dot.className = "";
-  if (status === 'synced') dot.classList.add('synced');
-  else if (status === 'pending') dot.classList.add('pending');
+function syncToGoogleSheet() {
+  syncWithCloudBidirectional(true);
 }
 
 function processCloudRows(rows) {
   let dataChanged = false;
   const localTournament = normalizeText(SwimStore.state.tournamentName);
+  if (!localTournament) return;
 
   rows.forEach(row => {
+    if (!Array.isArray(row) || row.length < 9) return;
     const tName = row[1];
     const heatName = row[4];
     const laneNum = parseInt(row[5], 10);
     const swimmerName = row[6];
     const splitsText = row[8];
 
+    if (!heatName || isNaN(laneNum) || laneNum < 0) return;
+
     if (normalizeText(tName) === localTournament) {
       let targetHeatId = null;
 
-      for (let hId in SwimStore.state.heatsData) {
+      for (const hId in SwimStore.state.heatsData) {
         if (normalizeText(SwimStore.state.heatsData[hId].name) === normalizeText(heatName)) {
           targetHeatId = hId;
           break;
@@ -537,21 +1088,32 @@ function processCloudRows(rows) {
 
       const heatObj = SwimStore.state.heatsData[targetHeatId];
       while (heatObj.laneData.length <= laneNum) {
-        heatObj.laneData.push({ lane: heatObj.laneData.length, swimmerName: "", seedTime: "", marcaMinima: "", splits: Array(heatObj.activeSplits || 4).fill(null), officialTime: "" });
+        heatObj.laneData.push(createEmptyLane(heatObj.laneData.length, heatObj.activeSplits || 4));
       }
 
-      let targetLaneObj = heatObj.laneData.find(l => l.lane === laneNum);
+      const targetLaneObj = heatObj.laneData.find(l => l.lane === laneNum);
       if (targetLaneObj) {
-        if (swimmerName && normalizeText(swimmerName) !== normalizeText(`Carril ${laneNum}`) && (!targetLaneObj.swimmerName || targetLaneObj.swimmerName === "")) {
-          targetLaneObj.swimmerName = swimmerName;
+        if (
+          swimmerName &&
+          normalizeText(swimmerName) !== normalizeText(`Carril ${laneNum}`) &&
+          (!targetLaneObj.swimmerName || targetLaneObj.swimmerName.trim() === "")
+        ) {
+          targetLaneObj.swimmerName = String(swimmerName).trim();
           dataChanged = true;
         }
 
         if (splitsText) {
-          const splitStrings = splitsText.split(',').map(s => s.trim());
+          const splitStrings = String(splitsText).split(",").map(s => s.trim());
+          if (splitStrings.length > heatObj.activeSplits) {
+            heatObj.activeSplits = splitStrings.length;
+            heatObj.laneData.forEach(l => {
+              while (l.splits.length < heatObj.activeSplits) l.splits.push(null);
+            });
+          }
+
           splitStrings.forEach((sStr, sIdx) => {
             if (sStr !== "") {
-              const cleanStr = sStr.split(' ')[0];
+              const cleanStr = sStr.split(" ")[0];
               const ms = parseTimeToMs(cleanStr);
               if (!isNaN(ms) && ms > 0) {
                 if (!targetLaneObj.splits[sIdx] || targetLaneObj.splits[sIdx].totalMs === null) {
@@ -568,770 +1130,241 @@ function processCloudRows(rows) {
   });
 
   if (dataChanged) {
-    loadHeatState(SwimStore.state.currentHeatId);
-    autoSaveToStorage();
-  }
-}
-
-const workerCode = `
-let timer = null;
-self.onmessage = function(e) {
-  if (e.data === 'start') {
-    if (!timer) { timer = setInterval(() => { self.postMessage('tick'); }, 10); }
-  } else if (e.data === 'stop') {
-    if (timer) { clearInterval(timer); timer = null; }
-  }
-};`;
-
-const blobWorker = new Blob([workerCode], { type: 'application/javascript' });
-const timerWorker = new Worker(URL.createObjectURL(blobWorker));
-
-let selectedSource = null;
-let lastBigButtonPressTime = 0;
-
-const DB_NAME = 'SwimStopwatchDB';
-const DB_VERSION = 2;
-let db = null;
-
-function initIndexedDB() {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
-    request.onerror = (event) => reject(event.target.error);
-    request.onsuccess = (event) => {
-      db = event.target.result;
-      resolve(db);
-    };
-    request.onupgradeneeded = (event) => {
-      const database = event.target.result;
-      if (!database.objectStoreNames.contains('sessions')) {
-        database.createObjectStore('sessions', { keyPath: 'id' });
-      }
-      if (!database.objectStoreNames.contains('outbox')) {
-        database.createObjectStore('outbox', { keyPath: 'id', autoIncrement: true });
-      }
-      if (!database.objectStoreNames.contains('photos')) {
-        database.createObjectStore('photos', { keyPath: 'id' });
-      }
-    };
-  });
-}
-
-function saveStateToIDB(stateObj) {
-  if (!db) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(['sessions'], 'readwrite');
-    const store = transaction.objectStore('sessions');
-    stateObj.id = 'current_session';
-    const request = store.put(stateObj);
-    request.onsuccess = () => resolve();
-    request.onerror = (e) => reject(e.target.error);
-  });
-}
-
-function loadStateFromIDB() {
-  if (!db) return Promise.resolve(null);
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(['sessions'], 'readonly');
-    const store = transaction.objectStore('sessions');
-    const request = store.get('current_session');
-    request.onsuccess = (e) => resolve(e.target.result);
-    request.onerror = (e) => reject(e.target.error);
-  });
-}
-
-function savePhotoToIDB(photoObj) {
-  if (!db) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(['photos'], 'readwrite');
-    const store = transaction.objectStore('photos');
-    const request = store.put(photoObj);
-    request.onsuccess = () => resolve();
-    request.onerror = (e) => reject(e.target.error);
-  });
-}
-
-function getPhotoFromIDB(photoId) {
-  if (!db) return Promise.resolve(null);
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(['photos'], 'readonly');
-    const store = transaction.objectStore('photos');
-    const request = store.get(photoId);
-    request.onsuccess = (e) => resolve(e.target.result);
-    request.onerror = (e) => reject(e.target.error);
-  });
-}
-
-function deletePhotoFromIDB(photoId) {
-  if (!db) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(['photos'], 'readwrite');
-    const store = transaction.objectStore('photos');
-    const request = store.delete(photoId);
-    request.onsuccess = () => resolve();
-    request.onerror = (e) => reject(e.target.error);
-  });
-}
-
-function processOutbox() {
-  if (!db || !navigator.onLine || !SwimStore.state.googleWebAppUrl) return;
-  const transaction = db.transaction(['outbox'], 'readwrite');
-  const store = transaction.objectStore('outbox');
-  const request = store.getAll();
-  request.onsuccess = (e) => {
-    const items = e.target.result;
-    if (!items || items.length === 0) return;
-
-    const item = items[0];
-    fetch(SwimStore.state.googleWebAppUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify(item.payload)
-    })
-    .then(response => response.json())
-    .then(data => {
-      if (data.result === "success") {
-        const delTx = db.transaction(['outbox'], 'readwrite');
-        const delStore = delTx.objectStore('outbox');
-        delStore.delete(item.id);
-        delTx.oncomplete = () => {
-          const ind = document.getElementById('save-status-indicator');
-          if (ind) ind.innerText = "✓ Sincronizado con la nube (Outbox OK)";
-          processOutbox();
-        };
-      }
-    }).catch(err => {
-      console.warn("Fallo temporal de sincronización del Outbox:", err);
-    });
-  };
-}
-
-window.addEventListener('online', () => {
-  const ind = document.getElementById('save-status-indicator');
-  if (ind) ind.innerText = "🌐 Conectado - Sincronizando cola Outbox...";
-  processOutbox();
-});
-
-window.addEventListener('offline', () => {
-  const ind = document.getElementById('save-status-indicator');
-  if (ind) ind.innerText = "💾 Modo Offline (Guardando seguro en IndexedDB)";
-});
-
-function triggerCameraInput() {
-  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-  if (!h) return;
-  if (!h.attachedPhotos) h.attachedPhotos = [];
-  if (h.attachedPhotos.length >= 4) {
-    alert("Se ha alcanzado el límite máximo de 4 fotografías para esta prueba.");
-    return;
-  }
-  document.getElementById('camera-file-input').click();
-}
-
-function handlePhotoSelect(event) {
-  const file = event.target.files[0];
-  if (!file) return;
-
-  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-  if (!h) return;
-  if (!h.attachedPhotos) h.attachedPhotos = [];
-  if (h.attachedPhotos.length >= 4) {
-    alert("Se ha alcanzado el límite máximo de 4 fotografías para esta prueba.");
-    event.target.value = "";
-    return;
-  }
-
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    const photoId = 'photo_' + Date.now();
-    const photoDataUrl = e.target.result;
-    const photoMeta = {
-      id: photoId,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-      name: file.name || `Foto_${h.attachedPhotos.length + 1}`
-    };
-    h.attachedPhotos.push(photoMeta);
-
-    savePhotoToIDB({ id: photoId, dataUrl: photoDataUrl }).then(() => {
-      renderPhotoPanel();
-      autoSaveToStorage();
-    });
-  };
-  reader.readAsDataURL(file);
-  event.target.value = "";
-}
-
-async function renderPhotoPanel() {
-  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-  const panel = document.getElementById('photo-footer-panel');
-  const btnAdd = document.getElementById('btn-add-photo');
-  if (!h || !panel) return;
-  if (!h.attachedPhotos) h.attachedPhotos = [];
-
-  if (btnAdd) {
-    btnAdd.innerText = `📷 Tomar Foto (${h.attachedPhotos.length}/4)`;
-    btnAdd.style.opacity = h.attachedPhotos.length >= 4 ? "0.6" : "1";
-  }
-
-  if (h.attachedPhotos.length === 0) {
-    panel.style.display = 'none';
-    panel.innerHTML = '';
-    return;
-  }
-
-  panel.style.display = 'flex';
-  panel.innerHTML = '';
-
-  for (let idx = 0; idx < h.attachedPhotos.length; idx++) {
-    const photoMeta = h.attachedPhotos[idx];
-    const item = document.createElement('div');
-    item.className = 'footer-photo-item';
-
-    const img = document.createElement('img');
-    img.className = 'footer-photo-thumb';
-    img.src = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='50' height='50'><rect width='50' height='50' fill='#fdf2f2'/></svg>";
-
-    if (photoMeta.dataUrl) {
-      img.src = photoMeta.dataUrl;
-    } else {
-      getPhotoFromIDB(photoMeta.id).then(photoData => {
-        if (photoData && photoData.dataUrl) img.src = photoData.dataUrl;
-      });
-    }
-    img.onclick = () => viewPhoto(idx);
-
-    const details = document.createElement('div');
-    details.className = 'footer-photo-details';
-
-    const title = document.createElement('div');
-    title.className = 'footer-photo-title';
-    title.innerText = `Foto ${idx + 1} de 4 (${photoMeta.timestamp})`;
-
-    const filename = document.createElement('div');
-    filename.className = 'footer-photo-filename';
-    filename.innerText = photoMeta.name || `Foto_${idx + 1}`;
-
-    details.appendChild(title);
-    details.appendChild(filename);
-
-    const actions = document.createElement('div');
-    actions.className = 'footer-photo-actions';
-
-    const btnView = document.createElement('button');
-    btnView.className = 'header-btn';
-    btnView.style.cssText = 'padding: 4px 8px; font-size: 11px;';
-    btnView.innerText = '👁️';
-    btnView.onclick = () => viewPhoto(idx);
-
-    const btnDel = document.createElement('button');
-    btnDel.className = 'header-btn';
-    btnDel.style.cssText = 'padding: 4px 8px; font-size: 11px; color: #d32f2f; border-color: #ef9a9a;';
-    btnDel.innerText = '🗑️';
-    btnDel.onclick = () => deletePhoto(idx);
-
-    actions.appendChild(btnView);
-    actions.appendChild(btnDel);
-
-    item.appendChild(img);
-    item.appendChild(details);
-    item.appendChild(actions);
-
-    panel.appendChild(item);
-  }
-}
-
-let imgScale = 1, imgPointX = 0, imgPointY = 0;
-let imgPanning = false, imgStart = { x: 0, y: 0 }, imgInitialPinchDist = 0;
-
-async function viewPhoto(index) {
-  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-  if (!h || !h.attachedPhotos || !h.attachedPhotos[index]) return;
-  SwimStore.state.activeModalPhotoIndex = index;
-
-  const photoMeta = h.attachedPhotos[index];
-  let finalDataUrl = photoMeta.dataUrl;
-  if (!finalDataUrl) {
-    const photoData = await getPhotoFromIDB(photoMeta.id);
-    if (photoData) finalDataUrl = photoData.dataUrl;
-  }
-
-  const modalImg = document.getElementById('full-image-preview');
-  modalImg.src = finalDataUrl || "";
-  imgScale = 1;
-  imgPointX = 0;
-  imgPointY = 0;
-  modalImg.style.transform = `translate(0px, 0px) scale(1)`;
-  document.getElementById('image-modal').classList.add('open');
-}
-
-function closePhotoModal() {
-  SwimStore.state.activeModalPhotoIndex = null;
-  document.getElementById('image-modal').classList.remove('open');
-}
-
-async function downloadPhotoModalActive() {
-  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-  if (SwimStore.state.activeModalPhotoIndex === null || !h || !h.attachedPhotos[SwimStore.state.activeModalPhotoIndex]) return;
-
-  const photoMeta = h.attachedPhotos[SwimStore.state.activeModalPhotoIndex];
-  let finalDataUrl = photoMeta.dataUrl;
-  if (!finalDataUrl) {
-    const photoData = await getPhotoFromIDB(photoMeta.id);
-    if (photoData) finalDataUrl = photoData.dataUrl;
-  }
-  if (!finalDataUrl) return;
-
-  const a = document.createElement('a');
-  a.href = finalDataUrl;
-  a.download = `${getFormattedTournamentLabel()}_${h.name.replace(/\s+/g, '_')}_Foto_${SwimStore.state.activeModalPhotoIndex + 1}.png`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-}
-
-function deletePhoto(index) {
-  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-  if (!h || !h.attachedPhotos || !h.attachedPhotos[index]) return;
-
-  if (confirm(`¿Eliminar la Foto ${index + 1}?`)) {
-    const photoId = h.attachedPhotos[index].id;
-    deletePhotoFromIDB(photoId).then(() => {
-      h.attachedPhotos.splice(index, 1);
-      renderPhotoPanel();
-      autoSaveToStorage();
-    });
-  }
-}
-
-function getFormattedTournamentLabel() {
-  const now = new Date();
-  const dd = String(now.getDate()).padStart(2, '0');
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const yy = String(now.getFullYear()).slice(-2);
-  return `${SwimStore.state.tournamentName}_${SwimStore.state.sessionType}_${dd}${mm}${yy}`;
-}
-
-async function initApp() {
-  timerWorker.onmessage = function(e) {
-    if (e.data === 'tick') updateClock();
-  };
-  setupHeatSelectDeleteEvents();
-
-  try {
-    await initIndexedDB();
-  } catch (err) {
-    console.error("Fallo al iniciar IndexedDB", err);
-  }
-
-  const bigBtn = document.getElementById('big-button-container');
-  bigBtn.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    handleBigButtonClick();
-  });
-
-  window.addEventListener('beforeunload', () => {
-    if (window.isClearingData) return;
-    saveCurrentHeatState();
-    autoSaveToStorage();
-  });
-
-  document.addEventListener("visibilitychange", function() {
-    if (document.hidden) { autoSaveToStorage(); }
-  });
-
-  setInterval(() => {
-    const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-    if (h && h.isRunning) { autoSaveToStorage(); }
-  }, 15000);
-
-  setInterval(() => {
-    syncWithCloudBidirectional();
-  }, 30000);
-
-  const savedState = await loadStateFromIDB();
-  if (savedState) {
-    try {
-      SwimStore.state.heatsData = savedState.heatsData || {};
-      SwimStore.state.currentHeatId = savedState.currentHeatId || 1;
-      SwimStore.state.totalHeatsCount = savedState.totalHeatsCount || 1;
-      SwimStore.state.activeLanes = savedState.activeLanes || 6;
-      SwimStore.state.tournamentName = savedState.tournamentName || "Torneo";
-      SwimStore.state.sessionType = savedState.sessionType || "Finales";
-      SwimStore.state.coachName = savedState.coachName || "Juan Albarracin";
-      SwimStore.state.googleWebAppUrl = CONFIG_MASTER_URL;
-      SwimStore.state.cardIdCounter = savedState.cardIdCounter || 0;
-
-      for (let hId in SwimStore.state.heatsData) {
-        if (!SwimStore.state.heatsData[hId].hiddenLanes) SwimStore.state.heatsData[hId].hiddenLanes = [];
-        if (!SwimStore.state.heatsData[hId].attachedPhotos) SwimStore.state.heatsData[hId].attachedPhotos = [];
-        SwimStore.state.heatsData[hId].laneData.forEach(lane => {
-          if (typeof lane.marcaMinima === "undefined") lane.marcaMinima = "";
-        });
-      }
-
-      if (Object.keys(SwimStore.state.heatsData).length === 0) {
-        SwimStore.state.heatsData[1] = createEmptyHeatState("Prueba 1", 2);
-        SwimStore.state.currentHeatId = 1;
-      }
-
-      document.getElementById('input-lanes').value = SwimStore.state.activeLanes;
-      document.getElementById('input-tournament-name').value = SwimStore.state.tournamentName;
-      document.getElementById('input-session-type').value = SwimStore.state.sessionType;
-      document.getElementById('input-coach').value = SwimStore.state.coachName;
-      document.getElementById('input-webapp-url').value = SwimStore.state.googleWebAppUrl;
-
-      updateMetaDisplays();
-      renderHeatSelectOptions();
-      if (!SwimStore.state.heatsData[SwimStore.state.currentHeatId]) {
-        SwimStore.state.currentHeatId = parseInt(Object.keys(SwimStore.state.heatsData)[0]);
-      }
-      document.getElementById('heat-select').value = SwimStore.state.currentHeatId;
-      loadHeatState(SwimStore.state.currentHeatId);
-      processOutbox();
-      return;
-    } catch (e) {
-      console.error("Error al procesar estado desde IndexedDB", e);
-    }
-  }
-
-  updateMetaDisplays();
-  document.getElementById('input-tournament-name').value = SwimStore.state.tournamentName;
-  document.getElementById('input-session-type').value = SwimStore.state.sessionType;
-  document.getElementById('input-coach').value = SwimStore.state.coachName;
-  SwimStore.state.googleWebAppUrl = CONFIG_MASTER_URL;
-  SwimStore.state.heatsData[1] = createEmptyHeatState("Prueba 1", 2);
-  renderHeatSelectOptions();
-  loadHeatState(1);
-}
-
-function openSaveSyncModal() {
-  document.getElementById('input-webapp-url').value = SwimStore.state.googleWebAppUrl || "";
-  document.getElementById('save-sync-modal').classList.add('open');
-}
-
-function closeSaveSyncModal() {
-  SwimStore.state.googleWebAppUrl = document.getElementById('input-webapp-url').value.trim();
-  autoSaveToStorage();
-  document.getElementById('save-sync-modal').classList.remove('open');
-}
-
-function applySyncUrlAndSync() {
-  SwimStore.state.googleWebAppUrl = document.getElementById('input-webapp-url').value.trim();
-  autoSaveToStorage();
-  syncToGoogleSheet();
-  alert("Sincronización en curso. Revisa el estado en la barra inferior.");
-}
-
-function openSettings() {
-  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-  document.getElementById('input-tournament-name').value = SwimStore.state.tournamentName;
-  document.getElementById('input-session-type').value = SwimStore.state.sessionType;
-  document.getElementById('input-coach').value = SwimStore.state.coachName;
-  document.getElementById('input-lanes').value = SwimStore.state.activeLanes;
-  if (h) document.getElementById('input-splits').value = h.activeSplits || 4;
-  document.getElementById('settings-modal').classList.add('open');
-}
-
-function closeSettings() {
-  document.getElementById('settings-modal').classList.remove('open');
-}
-
-function saveSettings() {
-  SwimStore.state.tournamentName = document.getElementById('input-tournament-name').value.trim() || "Torneo";
-  SwimStore.state.sessionType = document.getElementById('input-session-type').value;
-  SwimStore.state.coachName = document.getElementById('input-coach').value.trim() || "Entrenador";
-
-  const newActiveLanes = parseInt(document.getElementById('input-lanes').value, 10);
-  const newSplits = parseInt(document.getElementById('input-splits').value, 10);
-
-  if (!isNaN(newActiveLanes) && newActiveLanes > 0) SwimStore.state.activeLanes = newActiveLanes;
-
-  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-  if (h && !isNaN(newSplits) && newSplits > 0) {
-    h.activeSplits = newSplits;
-    h.laneData.forEach(l => {
-      while (l.splits.length < newSplits) l.splits.push(null);
-      if (l.splits.length > newSplits) l.splits = l.splits.slice(0, newSplits);
-    });
-  }
-
-  for (let hId in SwimStore.state.heatsData) {
-    let heat = SwimStore.state.heatsData[hId];
-    while (heat.laneData.length < SwimStore.state.activeLanes) {
-      let nextIdx = heat.laneData.length;
-      heat.laneData.push({ lane: nextIdx, swimmerName: "", seedTime: "", marcaMinima: "", splits: Array(heat.activeSplits || 4).fill(null), officialTime: "" });
-    }
-  }
-
-  updateMetaDisplays();
-  renderLanes();
-  closeSettings();
-  autoSaveToStorage();
-  alert("Configuración del Torneo guardada con éxito.");
-}
-
-function updateMetaDisplays() {
-  document.getElementById('tournament-meta-display').innerText = getFormattedTournamentLabel();
-  document.getElementById('coach-name-display').innerText = SwimStore.state.coachName;
-}
-
-function toggleFullScreen() {
-  if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-    if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
-    else if (document.documentElement.webkitRequestFullscreen) document.documentElement.webkitRequestFullscreen();
-  } else {
-    if (document.exitFullscreen) document.exitFullscreen();
-    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
-  }
-}
-
-function openFileModal() { document.getElementById('file-options-modal').classList.add('open'); }
-function closeFileModal() { document.getElementById('file-options-modal').classList.remove('open'); }
-function openOffsetModal() { document.getElementById('offset-modal').classList.add('open'); }
-function closeOffsetModal() {
-  document.getElementById('manual-offset-input').value = "";
-  document.getElementById('offset-modal').classList.remove('open');
-}
-
-function applyTimeOffset(offsetMs) {
-  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-  if (!h) return;
-  if (h.isRunning) h.startTime -= offsetMs;
-  else h.elapsedTime += offsetMs;
-  document.getElementById('clock-display').innerText = formatTime(h.elapsedTime);
-  closeOffsetModal();
-  autoSaveToStorage();
-}
-
-function applyManualOffset() {
-  const inputEl = document.getElementById('manual-offset-input');
-  const secondsVal = parseFloat(inputEl.value);
-  if (!isNaN(secondsVal) && secondsVal > 0) applyTimeOffset(Math.round(secondsVal * 1000));
-  else alert("Por favor ingresa una cantidad válida de segundos.");
-}
-
-function exportSessionJSON() {
-  saveCurrentHeatState();
-  const stateToExport = {
-    tournamentName: SwimStore.state.tournamentName,
-    sessionType: SwimStore.state.sessionType,
-    coachName: SwimStore.state.coachName,
-    heatsData: SwimStore.state.heatsData,
-    currentHeatId: SwimStore.state.currentHeatId,
-    totalHeatsCount: SwimStore.state.totalHeatsCount,
-    activeLanes: SwimStore.state.activeLanes,
-    cardIdCounter: SwimStore.state.cardIdCounter,
-    exportedAt: new Date().toISOString()
-  };
-  const jsonStr = JSON.stringify(stateToExport, null, 2);
-  const blob = new Blob([jsonStr], { type: 'application/json' });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = `${getFormattedTournamentLabel()}_Respaldo.json`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(link.href);
-}
-
-function triggerImportSession() { document.getElementById('session-file-input').click(); }
-
-function importSessionJSON(event) {
-  const file = event.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    try {
-      const parsed = JSON.parse(e.target.result);
-      if (!parsed.heatsData || !parsed.currentHeatId) {
-        alert("El archivo no tiene la estructura de sesión válida.");
-        return;
-      }
-      if (confirm("¿Deseas reemplazar la sesión actual con los datos cargados de este archivo?")) {
-        SwimStore.state.heatsData = parsed.heatsData;
-        SwimStore.state.currentHeatId = parsed.currentHeatId;
-        SwimStore.state.totalHeatsCount = parsed.totalHeatsCount || Object.keys(SwimStore.state.heatsData).length;
-        SwimStore.state.activeLanes = parsed.activeLanes || 6;
-        SwimStore.state.tournamentName = parsed.tournamentName || "Torneo";
-        SwimStore.state.sessionType = parsed.sessionType || "Finales";
-        SwimStore.state.coachName = parsed.coachName || "Juan Albarracin";
-        SwimStore.state.cardIdCounter = parsed.cardIdCounter || 0;
-
-        for (let hId in SwimStore.state.heatsData) {
-          if (!SwimStore.state.heatsData[hId].hiddenLanes) SwimStore.state.heatsData[hId].hiddenLanes = [];
-          if (!SwimStore.state.heatsData[hId].attachedPhotos) SwimStore.state.heatsData[hId].attachedPhotos = [];
-          SwimStore.state.heatsData[hId].laneData.forEach(lane => {
-            if (typeof lane.marcaMinima === "undefined") lane.marcaMinima = "";
-          });
-        }
-
-        document.getElementById('input-lanes').value = SwimStore.state.activeLanes;
-        document.getElementById('input-tournament-name').value = SwimStore.state.tournamentName;
-        document.getElementById('input-session-type').value = SwimStore.state.sessionType;
-        document.getElementById('input-coach').value = SwimStore.state.coachName;
-        updateMetaDisplays();
-        renderHeatSelectOptions();
-        document.getElementById('heat-select').value = SwimStore.state.currentHeatId;
-        loadHeatState(SwimStore.state.currentHeatId);
-        autoSaveToStorage();
-        alert("¡Sesión cargada con éxito!");
-      }
-    } catch (err) {
-      alert("Error al leer el archivo JSON de sesión.");
-      console.error(err);
-    }
-  };
-  reader.readAsText(file);
-  event.target.value = "";
-}
-
-function syncToGoogleSheet() {
-  syncWithCloudBidirectional();
-}
-
-function setupHeatSelectDeleteEvents() {
-  const selectEl = document.getElementById('heat-select');
-  let pressTimer = null;
-  selectEl.addEventListener('dblclick', function(e) {
-    e.preventDefault();
-    deleteCurrentHeat();
-  });
-  const startPress = () => { pressTimer = setTimeout(() => { deleteCurrentHeat(); }, 2000); };
-  const cancelPress = () => { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } };
-  selectEl.addEventListener('mousedown', startPress);
-  selectEl.addEventListener('mouseup', cancelPress);
-  selectEl.addEventListener('mouseleave', cancelPress);
-  selectEl.addEventListener('touchstart', startPress, { passive: true });
-  selectEl.addEventListener('touchend', cancelPress);
-}
-
-function deleteCurrentHeat() {
-  const keys = Object.keys(SwimStore.state.heatsData);
-  if (keys.length <= 1) {
-    alert("No puedes eliminar la única prueba existente.");
-    return;
-  }
-  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-  if (!h) return;
-  if (confirm(`¿Estás seguro de eliminar la prueba "${h.name}"?`)) {
-    delete SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-    const remainingKeys = Object.keys(SwimStore.state.heatsData);
-    SwimStore.state.currentHeatId = parseInt(remainingKeys[0]);
     renderHeatSelectOptions();
-    document.getElementById('heat-select').value = SwimStore.state.currentHeatId;
+    document.getElementById("heat-select").value = SwimStore.state.currentHeatId;
     loadHeatState(SwimStore.state.currentHeatId);
-    autoSaveToStorage();
+    autoSaveToStorage(false, true);
   }
 }
 
-function autoSaveToStorage() {
-  saveCurrentHeatState();
-  SwimStore.state.hasUnsyncedChanges = true;
+window.addEventListener("online", () => {
+  const ind = document.getElementById("save-status-indicator");
+  if (ind) ind.innerText = "🌐 Conectado - Sincronizando con la nube...";
+  syncWithCloudBidirectional();
+});
 
-  const stateToSave = {
-    tournamentName: SwimStore.state.tournamentName,
-    sessionType: SwimStore.state.sessionType,
-    coachName: SwimStore.state.coachName,
-    googleWebAppUrl: SwimStore.state.googleWebAppUrl,
-    heatsData: SwimStore.state.heatsData,
-    currentHeatId: SwimStore.state.currentHeatId,
-    totalHeatsCount: SwimStore.state.totalHeatsCount,
-    activeLanes: SwimStore.state.activeLanes,
-    cardIdCounter: SwimStore.state.cardIdCounter
-  };
+window.addEventListener("offline", () => {
+  const ind = document.getElementById("save-status-indicator");
+  if (ind) ind.innerText = "💾 Modo Offline (Guardando seguro en IndexedDB)";
+  updateSyncDotState("pending");
+});
 
-  saveStateToIDB(stateToSave).then(() => {
-    const ind = document.getElementById('save-status-indicator');
-    if (ind && !ind.innerText.includes("☁️")) {
-      ind.innerText = "✓ Guardado local (Cambios pendientes de nube)";
-    }
-  }).catch(err => {
-    console.warn("Fallo al guardar en IndexedDB:", err);
-  });
-}
+/* ============================================================================
+ * 6. GESTIÓN DE SERIES E IMPORTACIÓN (NUBE Y MANUAL)
+ * ============================================================================ */
+function fetchRosterFromCloud() {
+  const url = SwimStore.state.googleWebAppUrl;
+  if (!isValidHttpsUrl(url)) {
+    alert("⚠️ Primero debes configurar una URL HTTPS válida de Google App Script en 'Guardar / Sincronizar'.");
+    return;
+  }
 
-function clearLocalStorage() {
-  if (confirm("¿Estás seguro de borrar todos los datos acumulados, INCLUYENDO FOTOGRAFÍAS, en esta base de datos local?")) {
-    window.isClearingData = true;
-    if (db) {
-      try {
-        const transaction = db.transaction(['sessions', 'outbox', 'photos'], 'readwrite');
-        transaction.objectStore('sessions').clear();
-        transaction.objectStore('outbox').clear();
-        transaction.objectStore('photos').clear();
+  if (hasAnyRecordedTimes()) {
+    const confirmed = confirm(
+      "Ya existen tiempos registrados en las series actuales.\n\nAl descargar la programación de hoy se borrarán TODAS las series, nadadores y tiempos previos.\n\n¿Deseas continuar?"
+    );
+    if (!confirmed) return;
+  }
 
-        transaction.oncomplete = () => {
-          SwimStore.state.activeLanes = 1;
-          SwimStore.state.heatsData = { 1: createEmptyHeatState("Prueba 1", 4) };
-          SwimStore.state.currentHeatId = 1;
-          SwimStore.state.totalHeatsCount = 1;
-          SwimStore.state.tournamentName = "";
-          SwimStore.state.coachName = "";
-          SwimStore.state.sessionType = "Finales";
-          SwimStore.state.googleWebAppUrl = CONFIG_MASTER_URL;
+  const btn = document.getElementById("btn-cloud-roster");
+  const originalText = btn.innerText;
+  btn.innerText = "⏳ Descargando datos desde Sheets...";
+  btn.disabled = true;
 
-          const cleanState = {
-            tournamentName: SwimStore.state.tournamentName,
-            sessionType: SwimStore.state.sessionType,
-            coachName: SwimStore.state.coachName,
-            googleWebAppUrl: SwimStore.state.googleWebAppUrl,
-            heatsData: SwimStore.state.heatsData,
-            currentHeatId: SwimStore.state.currentHeatId,
-            totalHeatsCount: SwimStore.state.totalHeatsCount,
-            activeLanes: SwimStore.state.activeLanes,
-            cardIdCounter: 0
-          };
-
-          saveStateToIDB(cleanState).then(() => location.reload()).catch(() => location.reload());
-        };
-        transaction.onerror = () => location.reload();
-      } catch (err) {
-        location.reload();
+  const separator = url.includes("?") ? "&" : "?";
+  fetch(`${url}${separator}action=getRoster`)
+    .then(response => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.json();
+    })
+    .then(data => {
+      if (data.result === "success" && Array.isArray(data.rosterData)) {
+        const rawText = data.rosterData.join("\n");
+        if (rawText.trim() === "") {
+          alert("La Columna M de la pestaña 'Programacion' está vacía.");
+          return;
+        }
+        parseAndApplyRosterData(rawText, {
+          replaceExisting: true,
+          tournamentNameFromCloud: data.tournamentName || "",
+          fromCloud: true
+        });
+      } else {
+        alert("Error al obtener los datos de la nube: " + (data.error || data.message || "Respuesta desconocida."));
       }
-    } else {
-      location.reload();
+    })
+    .catch(err => {
+      console.error("Error al descargar programación:", err);
+      alert("Error de conexión. Verifica tu internet o la URL del App Script.");
+    })
+    .finally(() => {
+      btn.innerText = originalText;
+      btn.disabled = false;
+    });
+}
+
+function processRosterImport() {
+  const fileInput = document.getElementById("roster-file-input");
+  const textInput = document.getElementById("roster-text-input").value.trim();
+
+  if (fileInput.files.length > 0) {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      parseAndApplyRosterData(e.target.result, { replaceExisting: false, fromCloud: false });
+    };
+    reader.readAsText(fileInput.files[0]);
+  } else if (textInput !== "") {
+    parseAndApplyRosterData(textInput, { replaceExisting: false, fromCloud: false });
+  } else {
+    alert("Por favor selecciona un archivo, pega los datos de series o usa la descarga en la nube.");
+  }
+}
+
+function parseAndApplyRosterData(rawText, options = {}) {
+  const replaceExisting = Boolean(options.replaceExisting);
+  const fromCloud = Boolean(options.fromCloud);
+  const lines = String(rawText || "").split(/\r\n|\n/);
+
+  // Si es reemplazo total o solo existe la "Prueba 1" vacía por defecto, iniciamos limpio en staging
+  const startFresh = replaceExisting || isDefaultEmptyHeatOnly();
+
+  if (!startFresh) {
+    saveCurrentHeatState();
+  }
+
+  const targetHeatsMap = startFresh ? {} : SwimStore.state.heatsData;
+  let nextHeatCounter = startFresh ? 0 : SwimStore.state.totalHeatsCount;
+  let maxLaneDetected = startFresh ? -1 : (SwimStore.state.activeLanes - 1);
+  let importedCount = 0;
+
+  const sampleLine = lines.find(l => l.trim().length > 0 && !l.trim().startsWith("#")) || "";
+  const delimiter = sampleLine.includes(";") ? ";" : ",";
+
+  lines.forEach(line => {
+    if (!line.trim() || line.trim().startsWith("#")) return;
+    const cleanLine = line.replace(/"/g, "");
+    const parts = cleanLine.split(delimiter).map(p => p.trim());
+    if (parts.length < 7) return;
+
+    const pruebaNum = parts[0];
+    const distancia = parts[1];
+    const estilo = parts[2];
+    const serieName = parts[3];
+    const targetLaneNum = parseInt(parts[4], 10);
+    const swimmerName = parts[5];
+    const seedTime = parts[6];
+    const marcaMinima = parts.length > 7 ? parts[7] : "";
+
+    if (isNaN(targetLaneNum) || targetLaneNum < 0) return;
+
+    const heatFullName = `Prueba ${pruebaNum} - ${distancia}m ${estilo} (${serieName})`;
+    const requiredSplits = calculateSplitsForDistance(distancia);
+
+    let targetHeatId = null;
+    for (const hId in targetHeatsMap) {
+      if (normalizeText(targetHeatsMap[hId].name) === normalizeText(heatFullName)) {
+        targetHeatId = parseInt(hId, 10);
+        break;
+      }
     }
-  }
-}
 
-function calculateSplitsForDistance(distance) {
-  const distNum = parseInt(distance, 10);
-  if (distNum === 50) return 1;
-  if (distNum === 100) return 2;
-  if (distNum === 200 || distNum === 400) return 4;
-  if (distNum === 800) return 8;
-  if (distNum === 1500) return 15;
-  return 4;
-}
+    if (targetHeatId === null) {
+      nextHeatCounter++;
+      targetHeatId = nextHeatCounter;
+      const initialLanesCount = startFresh ? 0 : SwimStore.state.activeLanes;
+      targetHeatsMap[targetHeatId] = createEmptyHeatState(heatFullName, requiredSplits, initialLanesCount);
+    }
 
-function createEmptyHeatState(defaultName, initialSplits = 4) {
-  let initialLanes = [];
-  for (let i = 0; i < SwimStore.state.activeLanes; i++) {
-    initialLanes.push({ lane: i, swimmerName: "", seedTime: "", marcaMinima: "", splits: Array(initialSplits).fill(null), officialTime: "" });
+    const heatObj = targetHeatsMap[targetHeatId];
+    heatObj.activeSplits = Math.max(heatObj.activeSplits, requiredSplits);
+    if (!heatObj.hiddenLanes) heatObj.hiddenLanes = [];
+
+    while (heatObj.laneData.length <= targetLaneNum) {
+      heatObj.laneData.push(createEmptyLane(heatObj.laneData.length, heatObj.activeSplits));
+    }
+    if (targetLaneNum > maxLaneDetected) maxLaneDetected = targetLaneNum;
+
+    let targetLaneObj = heatObj.laneData.find(l => l.lane === targetLaneNum);
+    if (!targetLaneObj) {
+      targetLaneObj = createEmptyLane(targetLaneNum, heatObj.activeSplits);
+      heatObj.laneData.push(targetLaneObj);
+    }
+
+    heatObj.laneData.forEach(l => {
+      while (l.splits.length < heatObj.activeSplits) l.splits.push(null);
+    });
+
+    targetLaneObj.swimmerName = swimmerName;
+    targetLaneObj.seedTime = seedTime;
+    targetLaneObj.marcaMinima = marcaMinima;
+    importedCount++;
+  });
+
+  if (importedCount === 0) {
+    alert("No se pudo importar ningún registro. Revisa que el formato de las columnas sea correcto.");
+    return;
   }
-  return {
-    name: defaultName,
-    activeSplits: initialSplits,
-    isRunning: false,
-    isPaused: false,
-    startTime: 0,
-    elapsedTime: 0,
-    cards: [],
-    laneData: initialLanes,
-    hiddenLanes: [],
-    attachedPhotos: []
-  };
+
+  // Confirmado que hay datos válidos: aplicar reemplazo limpio si corresponde
+  if (startFresh) {
+    stopClockLoop();
+    clearAllPhotosFromIDB().catch(() => {});
+    SwimStore.state.heatsData = targetHeatsMap;
+    SwimStore.state.totalHeatsCount = nextHeatCounter;
+    SwimStore.state.cardIdCounter = 0;
+    selectedSource = null;
+    document.getElementById("cards-pool").innerHTML = "";
+  } else {
+    SwimStore.state.totalHeatsCount = nextHeatCounter;
+  }
+
+  if (options.tournamentNameFromCloud && options.tournamentNameFromCloud.trim() !== "") {
+    SwimStore.state.tournamentName = options.tournamentNameFromCloud.trim();
+    const tournamentInput = document.getElementById("input-tournament-name");
+    if (tournamentInput) tournamentInput.value = SwimStore.state.tournamentName;
+    updateMetaDisplays();
+  }
+
+  const detectedLanesCount = Math.max(1, maxLaneDetected + 1);
+  if (startFresh || detectedLanesCount > SwimStore.state.activeLanes) {
+    SwimStore.state.activeLanes = detectedLanesCount;
+    ensureLaneOptionExists(SwimStore.state.activeLanes);
+  }
+
+  // Ordenar y posicionar SIEMPRE en la PRIMERA prueba del listado
+  renderHeatSelectOptions();
+  const sortedIds = getSortedHeatIds();
+  if (sortedIds.length > 0) {
+    SwimStore.state.currentHeatId = sortedIds[0];
+    document.getElementById("heat-select").value = SwimStore.state.currentHeatId;
+    loadHeatState(SwimStore.state.currentHeatId);
+  }
+
+  // Si vino de la nube, guardamos en local sin forzar subida inmediata de series vacías
+  autoSaveToStorage(!fromCloud, true);
+  closeRosterModal();
+
+  const firstHeatName = sortedIds.length > 0 ? SwimStore.state.heatsData[sortedIds[0]].name : "";
+  alert(
+    `¡Programación cargada con éxito!\n• ${importedCount} nadadores en ${sortedIds.length} series.\n• Posicionado en: ${firstHeatName}`
+  );
 }
 
 function addHeat() {
   saveCurrentHeatState();
+  const currentHeat = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
+  const inheritedSplits = currentHeat ? currentHeat.activeSplits : 4;
+
   SwimStore.state.totalHeatsCount++;
   SwimStore.state.currentHeatId = SwimStore.state.totalHeatsCount;
-  const lastHeatSplits = SwimStore.state.heatsData[SwimStore.state.currentHeatId - 1] ? SwimStore.state.heatsData[SwimStore.state.currentHeatId - 1].activeSplits : 4;
-  SwimStore.state.heatsData[SwimStore.state.currentHeatId] = createEmptyHeatState(`Prueba ${SwimStore.state.totalHeatsCount}`, lastHeatSplits);
+  SwimStore.state.heatsData[SwimStore.state.currentHeatId] = createEmptyHeatState(
+    `Prueba ${SwimStore.state.totalHeatsCount}`,
+    inheritedSplits
+  );
   renderHeatSelectOptions();
-  document.getElementById('heat-select').value = SwimStore.state.currentHeatId;
+  document.getElementById("heat-select").value = SwimStore.state.currentHeatId;
   loadHeatState(SwimStore.state.currentHeatId);
-  autoSaveToStorage();
+  autoSaveToStorage(true);
 }
 
 function renameCurrentHeat() {
@@ -1341,43 +1374,43 @@ function renameCurrentHeat() {
   if (newName && newName.trim() !== "") {
     h.name = newName.trim();
     renderHeatSelectOptions();
-    document.getElementById('heat-select').value = SwimStore.state.currentHeatId;
+    document.getElementById("heat-select").value = SwimStore.state.currentHeatId;
     loadHeatState(SwimStore.state.currentHeatId);
-    autoSaveToStorage();
+    autoSaveToStorage(true);
   }
 }
 
 function switchHeat(newHeatId) {
-  newHeatId = parseInt(newHeatId);
-  if (newHeatId === SwimStore.state.currentHeatId) return;
+  const parsedId = parseInt(newHeatId, 10);
+  if (isNaN(parsedId) || parsedId === SwimStore.state.currentHeatId) return;
   saveCurrentHeatState();
-  SwimStore.state.currentHeatId = newHeatId;
+  SwimStore.state.currentHeatId = parsedId;
   loadHeatState(SwimStore.state.currentHeatId);
-  autoSaveToStorage();
+  autoSaveToStorage(false, true);
 }
 
 function goToPreviousHeat() {
   saveCurrentHeatState();
   const heatIds = getSortedHeatIds();
-  let currentIndex = heatIds.indexOf(SwimStore.state.currentHeatId);
+  const currentIndex = heatIds.indexOf(SwimStore.state.currentHeatId);
   if (currentIndex > 0) {
     SwimStore.state.currentHeatId = heatIds[currentIndex - 1];
     renderHeatSelectOptions();
-    document.getElementById('heat-select').value = SwimStore.state.currentHeatId;
+    document.getElementById("heat-select").value = SwimStore.state.currentHeatId;
     loadHeatState(SwimStore.state.currentHeatId);
-    autoSaveToStorage();
+    autoSaveToStorage(false, true);
   }
 }
 
 function goToNextTargetHeat() {
   saveCurrentHeatState();
   const heatIds = getSortedHeatIds();
-  let currentIndex = heatIds.indexOf(SwimStore.state.currentHeatId);
+  const currentIndex = heatIds.indexOf(SwimStore.state.currentHeatId);
   let targetHeatId = null;
 
-  for (let hId in SwimStore.state.heatsData) {
-    if (SwimStore.state.heatsData[hId].isRunning && parseInt(hId) !== SwimStore.state.currentHeatId) {
-      targetHeatId = parseInt(hId);
+  for (const hId in SwimStore.state.heatsData) {
+    if (SwimStore.state.heatsData[hId].isRunning && parseInt(hId, 10) !== SwimStore.state.currentHeatId) {
+      targetHeatId = parseInt(hId, 10);
       break;
     }
   }
@@ -1387,7 +1420,7 @@ function goToNextTargetHeat() {
     for (let i = 0; i < heatIds.length; i++) {
       if (hasHeatTimes(SwimStore.state.heatsData[heatIds[i]])) furthestTimedIndex = i;
     }
-    let searchStartIndex = Math.max(currentIndex, furthestTimedIndex) + 1;
+    const searchStartIndex = Math.max(currentIndex, furthestTimedIndex) + 1;
     for (let i = searchStartIndex; i < heatIds.length; i++) {
       if (!hasHeatTimes(SwimStore.state.heatsData[heatIds[i]])) {
         targetHeatId = heatIds[i];
@@ -1399,30 +1432,68 @@ function goToNextTargetHeat() {
   if (targetHeatId !== null) {
     SwimStore.state.currentHeatId = targetHeatId;
     renderHeatSelectOptions();
-    document.getElementById('heat-select').value = SwimStore.state.currentHeatId;
+    document.getElementById("heat-select").value = SwimStore.state.currentHeatId;
     loadHeatState(SwimStore.state.currentHeatId);
-    autoSaveToStorage();
+    autoSaveToStorage(false, true);
   } else {
     alert("Estás en la última prueba disponible o no hay más pruebas por cronometrar hacia adelante.");
   }
 }
 
-function hasHeatTimes(heatObj) {
-  if (heatObj.cards && heatObj.cards.length > 0) return true;
-  if (heatObj.elapsedTime > 0) return true;
-  for (let i = 0; i < heatObj.laneData.length; i++) {
-    const lane = heatObj.laneData[i];
-    if (lane.officialTime && lane.officialTime.trim() !== "") return true;
-    if (lane.splits && lane.splits.some(s => s !== null && s.totalMs !== null)) return true;
+function deleteCurrentHeat() {
+  const sortedIds = getSortedHeatIds();
+  if (sortedIds.length <= 1) {
+    alert("No puedes eliminar la única prueba existente.");
+    return;
   }
-  return false;
+  const currentId = SwimStore.state.currentHeatId;
+  const h = SwimStore.state.heatsData[currentId];
+  if (!h) return;
+
+  if (confirm(`¿Estás seguro de eliminar la prueba "${h.name}"?`)) {
+    if (Array.isArray(h.attachedPhotos) && h.attachedPhotos.length > 0) {
+      h.attachedPhotos.forEach(p => deletePhotoFromIDB(p.id).catch(() => {}));
+    }
+    const currentIndex = sortedIds.indexOf(currentId);
+    delete SwimStore.state.heatsData[currentId];
+
+    const remainingIds = getSortedHeatIds();
+    const nextIndex = Math.min(currentIndex, remainingIds.length - 1);
+    SwimStore.state.currentHeatId = remainingIds[Math.max(0, nextIndex)];
+
+    renderHeatSelectOptions();
+    document.getElementById("heat-select").value = SwimStore.state.currentHeatId;
+    loadHeatState(SwimStore.state.currentHeatId);
+    autoSaveToStorage(true, true);
+  }
+}
+
+function setupHeatSelectDeleteEvents() {
+  const selectEl = document.getElementById("heat-select");
+  let pressTimer = null;
+
+  selectEl.addEventListener("dblclick", function(e) {
+    e.preventDefault();
+    deleteCurrentHeat();
+  });
+  const startPress = () => {
+    pressTimer = setTimeout(() => { deleteCurrentHeat(); }, 2000);
+  };
+  const cancelPress = () => {
+    if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+  };
+  selectEl.addEventListener("mousedown", startPress);
+  selectEl.addEventListener("mouseup", cancelPress);
+  selectEl.addEventListener("mouseleave", cancelPress);
+  selectEl.addEventListener("touchstart", startPress, { passive: true });
+  selectEl.addEventListener("touchend", cancelPress);
 }
 
 function renderHeatSelectOptions() {
-  const select = document.getElementById('heat-select');
+  const select = document.getElementById("heat-select");
   select.innerHTML = "";
   getSortedHeatIds().forEach(id => {
-    const opt = document.createElement('option');
+    const opt = document.createElement("option");
     opt.value = id;
     opt.innerText = SwimStore.state.heatsData[id].name;
     select.appendChild(opt);
@@ -1437,8 +1508,8 @@ function saveCurrentHeatState() {
     if (offInput) l.officialTime = offInput.value;
   });
   h.cards = [];
-  document.querySelectorAll('#cards-pool .time-card').forEach(card => {
-    h.cards.push({ id: card.id, ms: parseInt(card.dataset.ms) });
+  document.querySelectorAll("#cards-pool .time-card").forEach(card => {
+    h.cards.push({ id: card.id, ms: parseInt(card.dataset.ms, 10) });
   });
 }
 
@@ -1447,28 +1518,39 @@ function loadHeatState(heatId) {
   if (!h) return;
   if (!h.hiddenLanes) h.hiddenLanes = [];
   if (!h.attachedPhotos) h.attachedPhotos = [];
-  timerWorker.postMessage('stop');
+
+  stopClockLoop();
   renderLanes();
-  document.getElementById('cards-pool').innerHTML = "";
+
+  document.getElementById("cards-pool").innerHTML = "";
   h.cards.forEach(cardData => createTimeCard(cardData.ms, cardData.id));
-  document.getElementById('clock-display').innerText = formatTime(h.elapsedTime);
+
   if (h.isRunning) {
-    timerWorker.postMessage('start');
+    h.elapsedTime = Math.max(0, performance.now() - h.startTime);
+    document.getElementById("clock-display").innerText = formatTime(h.elapsedTime);
+    startClockLoop();
     setBigButton("SPLIT", "#d32f2f");
   } else if (h.isPaused) {
+    document.getElementById("clock-display").innerText = formatTime(h.elapsedTime);
     setBigButton("RESET", "#0288d1");
   } else {
+    document.getElementById("clock-display").innerText = formatTime(h.elapsedTime);
     setBigButton("START", "#2e7d32");
   }
+
   selectedSource = null;
   renderPhotoPanel();
 }
 
+/* ============================================================================
+ * 7. RENDERIZADO DE CARRILES, SPLITS Y SEMÁFORO DE MARCAS
+ * ============================================================================ */
 function renderLanes() {
-  const container = document.getElementById('lanes-container');
+  const container = document.getElementById("lanes-container");
   container.innerHTML = "";
   const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
   if (!h) return;
+
   const splitsCount = h.activeSplits || 4;
   if (!h.hiddenLanes) h.hiddenLanes = [];
 
@@ -1476,35 +1558,39 @@ function renderLanes() {
     (l.swimmerName.trim() !== "" || l.officialTime !== "" || l.splits.some(s => s !== null)) &&
     !h.hiddenLanes.includes(l.lane)
   );
-  if (lanesToDisplay.length === 0) lanesToDisplay = h.laneData.filter(l => !h.hiddenLanes.includes(l.lane));
+  if (lanesToDisplay.length === 0) {
+    lanesToDisplay = h.laneData.filter(l => !h.hiddenLanes.includes(l.lane));
+  }
   lanesToDisplay.sort((a, b) => a.lane - b.lane);
 
-  lanesToDisplay.forEach((laneObj) => {
+  lanesToDisplay.forEach(laneObj => {
     const laneNum = laneObj.lane;
-    const row = document.createElement('div');
-    row.className = 'lane-row';
+    const row = document.createElement("div");
+    row.className = "lane-row";
     row.dataset.laneNumber = laneNum;
 
-    const laneStickyGroup = document.createElement('div');
-    laneStickyGroup.className = 'lane-sticky-group';
+    const laneStickyGroup = document.createElement("div");
+    laneStickyGroup.className = "lane-sticky-group";
 
-    const playBtn = document.createElement('button');
-    playBtn.className = 'lane-play-btn';
-    playBtn.innerText = '>';
+    const playBtn = document.createElement("button");
+    playBtn.className = "lane-play-btn";
+    playBtn.innerText = ">";
     playBtn.title = `Tomar split automático para Carril ${laneNum}`;
     playBtn.onclick = () => takeLaneSplit(laneNum);
     laneStickyGroup.appendChild(playBtn);
 
-    const header = document.createElement('div');
-    header.className = 'lane-header seed-yellow';
+    const header = document.createElement("div");
+    header.className = "lane-header seed-yellow";
     header.id = `lane-header-${laneNum}`;
-    const nameDiv = document.createElement('div');
-    nameDiv.innerText = laneObj.swimmerName.trim() !== "" ? `${laneNum}. ${laneObj.swimmerName}` : `${laneNum}. Carril ${laneNum}`;
+    const nameDiv = document.createElement("div");
+    nameDiv.innerText = laneObj.swimmerName.trim() !== ""
+      ? `${laneNum}. ${laneObj.swimmerName}`
+      : `${laneNum}. Carril ${laneNum}`;
     header.appendChild(nameDiv);
 
     if (laneObj.seedTime && laneObj.seedTime.trim() !== "") {
-      const seedDiv = document.createElement('div');
-      seedDiv.className = 'lane-seed';
+      const seedDiv = document.createElement("div");
+      seedDiv.className = "lane-seed";
       seedDiv.innerText = `[${laneObj.seedTime}]`;
       header.appendChild(seedDiv);
     }
@@ -1512,57 +1598,57 @@ function renderLanes() {
     laneStickyGroup.appendChild(header);
     row.appendChild(laneStickyGroup);
 
-    const splitsRow = document.createElement('div');
-    splitsRow.className = 'splits-row';
+    const splitsRow = document.createElement("div");
+    splitsRow.className = "splits-row";
 
     for (let j = 0; j < splitsCount; j++) {
-      const cell = document.createElement('div');
-      cell.className = 'split-cell';
+      const cell = document.createElement("div");
+      cell.className = "split-cell";
       cell.id = `cell-${laneNum}-${j}`;
       cell.dataset.lane = laneNum;
       cell.dataset.split = j;
       cell.ondragover = allowDrop;
-      cell.ondragenter = () => cell.classList.add('drag-over');
-      cell.ondragleave = () => cell.classList.remove('drag-over');
+      cell.ondragenter = () => cell.classList.add("drag-over");
+      cell.ondragleave = () => cell.classList.remove("drag-over");
       cell.ondrop = dropToCell;
       cell.onclick = () => handleCellTap(cell);
 
-      const label = document.createElement('span');
-      label.className = 'split-label';
+      const label = document.createElement("span");
+      label.className = "split-label";
       label.innerText = `Split #${j + 1}`;
       cell.appendChild(label);
       splitsRow.appendChild(cell);
     }
 
-    const totalBox = document.createElement('div');
-    totalBox.className = 'total-time-container';
+    const totalBox = document.createElement("div");
+    totalBox.className = "total-time-container";
     totalBox.id = `total-container-${laneNum}`;
-    const totalLabel = document.createElement('span');
-    totalLabel.className = 'total-label';
+    const totalLabel = document.createElement("span");
+    totalLabel.className = "total-label";
     totalLabel.id = `total-label-${laneNum}`;
-    totalLabel.innerText = 'TOTAL';
-    const totalVal = document.createElement('span');
-    totalVal.className = 'total-display';
+    totalLabel.innerText = "TOTAL";
+    const totalVal = document.createElement("span");
+    totalVal.className = "total-display";
     totalVal.id = `total-display-${laneNum}`;
-    totalVal.innerText = '--:--.--';
+    totalVal.innerText = "--:--.--";
     totalBox.appendChild(totalLabel);
     totalBox.appendChild(totalVal);
     splitsRow.appendChild(totalBox);
 
-    const officialBox = document.createElement('div');
-    officialBox.className = 'official-time-container';
+    const officialBox = document.createElement("div");
+    officialBox.className = "official-time-container";
     officialBox.id = `official-container-${laneNum}`;
-    const offLabel = document.createElement('span');
-    offLabel.className = 'official-label';
-    offLabel.innerText = 'Oficial';
-    const inputGroup = document.createElement('div');
-    inputGroup.className = 'official-input-group';
-    const offInput = document.createElement('input');
-    offInput.type = 'text';
-    offInput.inputMode = 'numeric';
-    offInput.pattern = '[0-9]*';
-    offInput.className = 'official-input';
-    offInput.placeholder = '00:00.00';
+    const offLabel = document.createElement("span");
+    offLabel.className = "official-label";
+    offLabel.innerText = "Oficial";
+    const inputGroup = document.createElement("div");
+    inputGroup.className = "official-input-group";
+    const offInput = document.createElement("input");
+    offInput.type = "text";
+    offInput.inputMode = "numeric";
+    offInput.pattern = "[0-9]*";
+    offInput.className = "official-input";
+    offInput.placeholder = "00:00.00";
     offInput.id = `official-input-${laneNum}`;
     offInput.value = laneObj.officialTime || "";
 
@@ -1570,29 +1656,29 @@ function renderLanes() {
       applyFormatting(e.target);
       laneObj.officialTime = e.target.value;
       updateLaneHeaderColor(laneNum);
-      autoSaveToStorage();
+      autoSaveToStorage(true);
     };
     offInput.onkeydown = (e) => {
-      if (e.key === 'Enter') {
+      if (e.key === "Enter") {
         applyFormatting(e.target);
         laneObj.officialTime = e.target.value;
         e.target.blur();
         adjustSplitsToOfficial(laneNum);
         updateLaneHeaderColor(laneNum);
-        autoSaveToStorage();
+        autoSaveToStorage(true);
       }
     };
     inputGroup.appendChild(offInput);
 
-    const adjustBtn = document.createElement('button');
-    adjustBtn.className = 'btn-adjust';
-    adjustBtn.innerText = 'Ajustar';
+    const adjustBtn = document.createElement("button");
+    adjustBtn.className = "btn-adjust";
+    adjustBtn.innerText = "Ajustar";
     adjustBtn.onclick = () => {
       applyFormatting(offInput);
       laneObj.officialTime = offInput.value;
       adjustSplitsToOfficial(laneNum);
       updateLaneHeaderColor(laneNum);
-      autoSaveToStorage();
+      autoSaveToStorage(true);
     };
 
     officialBox.appendChild(offLabel);
@@ -1600,28 +1686,28 @@ function renderLanes() {
     officialBox.appendChild(adjustBtn);
     splitsRow.appendChild(officialBox);
 
-    const hideBtn = document.createElement('button');
-    hideBtn.className = 'lane-hide-btn';
-    hideBtn.innerText = '-';
-    hideBtn.title = 'Ocultar carril';
+    const hideBtn = document.createElement("button");
+    hideBtn.className = "lane-hide-btn";
+    hideBtn.innerText = "-";
+    hideBtn.title = "Ocultar carril";
     hideBtn.onclick = () => {
       saveCurrentHeatState();
       if (!h.hiddenLanes) h.hiddenLanes = [];
       if (!h.hiddenLanes.includes(laneNum)) h.hiddenLanes.push(laneNum);
       renderLanes();
-      autoSaveToStorage();
+      autoSaveToStorage(false, true);
     };
     splitsRow.appendChild(hideBtn);
 
-    const minMarkBox = document.createElement('div');
-    minMarkBox.className = 'min-mark-container seed-yellow';
+    const minMarkBox = document.createElement("div");
+    minMarkBox.className = "min-mark-container seed-yellow";
     minMarkBox.id = `min-mark-container-${laneNum}`;
-    const minMarkLabel = document.createElement('span');
-    minMarkLabel.className = 'min-mark-label';
-    minMarkLabel.innerText = 'Marca Mínima';
-    const minMarkVal = document.createElement('span');
-    minMarkVal.className = 'min-mark-display';
-    minMarkVal.innerText = laneObj.marcaMinima && laneObj.marcaMinima.trim() !== "" ? laneObj.marcaMinima : '--:--.--';
+    const minMarkLabel = document.createElement("span");
+    minMarkLabel.className = "min-mark-label";
+    minMarkLabel.innerText = "Marca Mínima";
+    const minMarkVal = document.createElement("span");
+    minMarkVal.className = "min-mark-display";
+    minMarkVal.innerText = laneObj.marcaMinima && laneObj.marcaMinima.trim() !== "" ? laneObj.marcaMinima : "--:--.--";
     minMarkBox.appendChild(minMarkLabel);
     minMarkBox.appendChild(minMarkVal);
     splitsRow.appendChild(minMarkBox);
@@ -1635,7 +1721,7 @@ function renderLanes() {
 function takeLaneSplit(laneNum) {
   const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
   if (!h) return;
-  const currentMs = h.isRunning ? (performance.now() - h.startTime) : (h.elapsedTime || 0);
+  const currentMs = h.isRunning ? Math.max(0, performance.now() - h.startTime) : (h.elapsedTime || 0);
   const laneObj = h.laneData.find(l => l.lane === laneNum);
   if (!laneObj) return;
   const emptyIndex = laneObj.splits.findIndex(s => s === null);
@@ -1646,54 +1732,57 @@ function takeLaneSplit(laneNum) {
   SwimStore.state.cardIdCounter++;
   laneObj.splits[emptyIndex] = { totalMs: currentMs, cardId: `card-${SwimStore.state.cardIdCounter}` };
   recalculateLaneByNumber(laneNum);
-  autoSaveToStorage();
+  autoSaveToStorage(true);
 }
 
-function openUnhideLaneModal() {
-  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-  const listContainer = document.getElementById('hidden-lanes-list-container');
-  listContainer.innerHTML = "";
-
-  if (!h || !h.hiddenLanes || h.hiddenLanes.length === 0) {
-    listContainer.innerHTML = '<p style="font-size: 12px; color: #666; text-align: center; padding: 10px;">No hay carriles ocultos en esta serie.</p>';
-    document.getElementById('unhide-lane-modal').classList.add('open');
-    return;
-  }
-
-  h.hiddenLanes.sort((a, b) => a - b).forEach(laneNum => {
-    const label = document.createElement('label');
-    label.style.cssText = "display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: bold; cursor: pointer; padding: 6px; background: #f8f9fa; border-radius: 4px; border: 1px solid #ddd;";
-    const checkbox = document.createElement('input');
-    checkbox.type = 'checkbox';
-    checkbox.value = laneNum;
-    checkbox.className = 'unhide-checkbox';
-    checkbox.style.cssText = "width: 16px; height: 16px; cursor: pointer;";
-    const textSpan = document.createElement('span');
-    textSpan.innerText = `Carril ${laneNum}`;
-    label.appendChild(checkbox);
-    label.appendChild(textSpan);
-    listContainer.appendChild(label);
-  });
-  document.getElementById('unhide-lane-modal').classList.add('open');
-}
-
-function closeUnhideLaneModal() {
-  document.getElementById('unhide-lane-modal').classList.remove('open');
-}
-
-function restoreSelectedHiddenLanes() {
+function recalculateLaneByNumber(laneNum) {
   const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
   if (!h) return;
-  const checkboxes = document.querySelectorAll('.unhide-checkbox:checked');
-  if (checkboxes.length === 0) {
-    alert("Por favor selecciona al menos un carril para restaurar.");
-    return;
-  }
-  const lanesToRestore = Array.from(checkboxes).map(cb => parseInt(cb.value, 10));
-  h.hiddenLanes = h.hiddenLanes.filter(l => !lanesToRestore.includes(l));
-  renderLanes();
-  autoSaveToStorage();
-  closeUnhideLaneModal();
+  const laneObj = h.laneData.find(l => l.lane === laneNum);
+  const laneRow = document.querySelector(`.lane-row[data-lane-number="${laneNum}"]`);
+  if (!laneRow || !laneObj) return;
+
+  const cells = laneRow.querySelectorAll(".split-cell");
+  let prevTime = 0;
+
+  laneObj.splits.forEach((data, sIdx) => {
+    const cell = cells[sIdx];
+    if (!cell) return;
+    cell.innerHTML = "";
+    const label = document.createElement("span");
+    label.className = "split-label";
+    label.innerText = `Split #${sIdx + 1}`;
+    cell.appendChild(label);
+
+    if (data && data.totalMs !== null) {
+      cell.classList.add("has-data");
+      cell.draggable = true;
+      cell.ondragstart = (e) => {
+        e.dataTransfer.setData("text/plain", cell.id);
+        selectSourceElement(cell);
+      };
+      addTouchEvents(cell);
+
+      const ms = data.totalMs;
+      const partialMs = Math.max(0, ms - prevTime);
+      prevTime = ms;
+
+      const totalSpan = document.createElement("span");
+      totalSpan.className = "split-total";
+      totalSpan.innerText = formatTime(ms);
+
+      const partialSpan = document.createElement("span");
+      partialSpan.className = "split-partial";
+      partialSpan.innerText = `+${formatTime(partialMs)}`;
+
+      cell.appendChild(totalSpan);
+      cell.appendChild(partialSpan);
+    } else {
+      cell.classList.remove("has-data");
+      cell.draggable = false;
+    }
+  });
+  updateLaneHeaderColor(laneNum);
 }
 
 function updateLaneHeaderColor(laneNum) {
@@ -1708,14 +1797,14 @@ function updateLaneHeaderColor(laneNum) {
   if (!laneObj || !headerEl) return;
 
   const applyColorClass = (colorClass) => {
-    headerEl.classList.remove('seed-yellow', 'seed-green', 'seed-red');
+    headerEl.classList.remove("seed-yellow", "seed-green", "seed-red");
     headerEl.classList.add(colorClass);
     if (officialBoxEl) {
-      officialBoxEl.classList.remove('seed-yellow', 'seed-green', 'seed-red');
+      officialBoxEl.classList.remove("seed-yellow", "seed-green", "seed-red");
       officialBoxEl.classList.add(colorClass);
     }
     if (totalBoxEl) {
-      totalBoxEl.classList.remove('seed-yellow', 'seed-green', 'seed-red');
+      totalBoxEl.classList.remove("seed-yellow", "seed-green", "seed-red");
       totalBoxEl.classList.add(colorClass);
     }
   };
@@ -1757,208 +1846,20 @@ function updateLaneHeaderColor(laneNum) {
     if (!isNaN(officialMs) && officialMs > 0) computedMsForColor = officialMs;
   }
 
-  if (isNaN(seedMs) || seedMs <= 0 || computedMsForColor <= 0) applyColorClass('seed-yellow');
-  else if (computedMsForColor < (seedMs - 10)) applyColorClass('seed-green');
-  else if (computedMsForColor > (seedMs + 10)) applyColorClass('seed-red');
-  else applyColorClass('seed-yellow');
+  if (isNaN(seedMs) || seedMs <= 0 || computedMsForColor <= 0) applyColorClass("seed-yellow");
+  else if (computedMsForColor < (seedMs - 10)) applyColorClass("seed-green");
+  else if (computedMsForColor > (seedMs + 10)) applyColorClass("seed-red");
+  else applyColorClass("seed-yellow");
 
   const minMarkBoxEl = document.getElementById(`min-mark-container-${laneNum}`);
   if (minMarkBoxEl) {
     const minMarkStr = laneObj.marcaMinima ? laneObj.marcaMinima.trim() : "";
     const minMarkMs = minMarkStr ? parseTimeToMs(minMarkStr) : NaN;
-    minMarkBoxEl.classList.remove('seed-yellow', 'seed-green', 'seed-red');
-    if (isNaN(minMarkMs) || minMarkMs <= 0 || computedMsForColor <= 0) minMarkBoxEl.classList.add('seed-yellow');
-    else if (computedMsForColor <= minMarkMs) minMarkBoxEl.classList.add('seed-green');
-    else minMarkBoxEl.classList.add('seed-red');
+    minMarkBoxEl.classList.remove("seed-yellow", "seed-green", "seed-red");
+    if (isNaN(minMarkMs) || minMarkMs <= 0 || computedMsForColor <= 0) minMarkBoxEl.classList.add("seed-yellow");
+    else if (computedMsForColor <= minMarkMs) minMarkBoxEl.classList.add("seed-green");
+    else minMarkBoxEl.classList.add("seed-red");
   }
-}
-
-function attachDoubleTapEvent(element, laneNum) {
-  let lastTap = 0;
-  element.ondblclick = () => editSwimmerInfo(laneNum);
-  element.addEventListener('touchend', function(e) {
-    const currentTime = new Date().getTime();
-    const tapLength = currentTime - lastTap;
-    if (tapLength < 300 && tapLength > 0) {
-      e.preventDefault();
-      editSwimmerInfo(laneNum);
-    }
-    lastTap = currentTime;
-  });
-}
-
-function editSwimmerInfo(laneNum) {
-  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-  if (!h) return;
-  const laneObj = h.laneData.find(l => l.lane === laneNum);
-  if (!laneObj) return;
-  const newName = prompt(`Ingresa el nombre del nadador para el Carril ${laneNum}:`, laneObj.swimmerName || "");
-  if (newName !== null) {
-    laneObj.swimmerName = newName.trim();
-    const newSeed = prompt(`Ingresa el tiempo de siembra (ej. 2:16.20):`, laneObj.seedTime || "");
-    if (newSeed !== null) laneObj.seedTime = newSeed.trim();
-    renderLanes();
-    loadHeatState(SwimStore.state.currentHeatId);
-    autoSaveToStorage();
-  }
-}
-
-function openRosterModal() { document.getElementById('roster-modal').classList.add('open'); }
-function closeRosterModal() {
-  document.getElementById('roster-modal').classList.remove('open');
-  document.getElementById('roster-file-input').value = "";
-  document.getElementById('roster-text-input').value = "";
-}
-
-function fetchRosterFromCloud() {
-  const url = SwimStore.state.googleWebAppUrl;
-  if (!url || url.trim() === "") {
-    alert("⚠️ Primero debes configurar la URL de tu Google App Script en la sección 'Guardar / Sincronizar'.");
-    return;
-  }
-  const btn = document.getElementById('btn-cloud-roster');
-  const originalText = btn.innerText;
-  btn.innerText = "⏳ Descargando datos desde Sheets...";
-  btn.disabled = true;
-
-  fetch(url + "?action=getRoster")
-    .then(response => response.json())
-    .then(data => {
-      btn.innerText = originalText;
-      btn.disabled = false;
-      if (data.result === "success" && data.rosterData) {
-        const rawText = data.rosterData.join('\n');
-        if (rawText.trim() === "") {
-          alert("La Columna M de la pestaña 'Programacion' está vacía.");
-          return;
-        }
-  if (data.tournamentName && data.tournamentName.trim() !== "") {
-  SwimStore.state.tournamentName = data.tournamentName.trim();
-
-  const tournamentInput = document.getElementById("input-tournament-name");
-  if (tournamentInput) tournamentInput.value = SwimStore.state.tournamentName;
-
-  updateMetaDisplays();
-  autoSaveToStorage();
-}      
-        parseAndApplyRosterData(rawText);
-      } else {
-        alert("Error al obtener los datos de la nube: " + (data.error || data.message || "Respuesta desconocida."));
-      }
-    })
-    .catch(err => {
-      console.error(err);
-      btn.innerText = originalText;
-      btn.disabled = false;
-      alert("Error de conexión. Verifica tu internet o la URL del App Script.");
-    });
-}
-
-function processRosterImport() {
-  const fileInput = document.getElementById('roster-file-input');
-  const textInput = document.getElementById('roster-text-input').value.trim();
-  if (fileInput.files.length > 0) {
-    const reader = new FileReader();
-    reader.onload = function(e) { parseAndApplyRosterData(e.target.result); };
-    reader.readAsText(fileInput.files[0]);
-  } else if (textInput !== "") {
-    parseAndApplyRosterData(textInput);
-  } else {
-    alert("Por favor selecciona un archivo, pega los datos de series o usa la descarga en la nube.");
-  }
-}
-
-function parseAndApplyRosterData(rawText) {
-  const lines = rawText.split(/\r\n|\n/);
-  let importedCount = 0;
-  let maxLaneDetected = SwimStore.state.activeLanes - 1;
-  let lastTargetHeatId = null;
-
-  const sampleLine = lines.find(l => l.trim().length > 0) || "";
-  const delimiter = sampleLine.includes(';') ? ';' : ',';
-
-  lines.forEach((line) => {
-    if (!line.trim() || line.startsWith('#')) return;
-    const cleanLine = line.replace(/"/g, '');
-    const parts = cleanLine.split(delimiter).map(p => p.trim());
-    if (parts.length >= 7) {
-      const pruebaNum = parts[0];
-      const distancia = parts[1];
-      const estilo = parts[2];
-      const serieName = parts[3];
-      const targetLaneNum = parseInt(parts[4], 10);
-      const swimmerName = parts[5];
-      const seedTime = parts[6];
-      const marcaMinima = parts.length > 7 ? parts[7] : "";
-      if (isNaN(targetLaneNum)) return;
-
-      const heatFullName = `Prueba ${pruebaNum} - ${distancia}m ${estilo} (${serieName})`;
-      const requiredSplits = calculateSplitsForDistance(distancia);
-
-      let targetHeatId = null;
-      for (let hId in SwimStore.state.heatsData) {
-        if (normalizeText(SwimStore.state.heatsData[hId].name) === normalizeText(heatFullName)) {
-          targetHeatId = hId;
-          break;
-        }
-      }
-      if (!targetHeatId) {
-        SwimStore.state.totalHeatsCount++;
-        targetHeatId = SwimStore.state.totalHeatsCount;
-        SwimStore.state.heatsData[targetHeatId] = createEmptyHeatState(heatFullName, requiredSplits);
-      }
-      const heatObj = SwimStore.state.heatsData[targetHeatId];
-      heatObj.activeSplits = Math.max(heatObj.activeSplits, requiredSplits);
-      if (!heatObj.hiddenLanes) heatObj.hiddenLanes = [];
-
-      while (heatObj.laneData.length <= targetLaneNum) {
-        heatObj.laneData.push({ lane: heatObj.laneData.length, swimmerName: "", seedTime: "", marcaMinima: "", splits: Array(heatObj.activeSplits).fill(null), officialTime: "" });
-      }
-      if (targetLaneNum > maxLaneDetected) maxLaneDetected = targetLaneNum;
-
-      let targetLaneObj = heatObj.laneData.find(l => l.lane === targetLaneNum);
-      if (!targetLaneObj) {
-        targetLaneObj = { lane: targetLaneNum, swimmerName: "", seedTime: "", marcaMinima: "", splits: Array(heatObj.activeSplits).fill(null), officialTime: "" };
-        heatObj.laneData.push(targetLaneObj);
-      }
-      heatObj.laneData.forEach(l => {
-        while (l.splits.length < heatObj.activeSplits) l.splits.push(null);
-      });
-      targetLaneObj.swimmerName = swimmerName;
-      targetLaneObj.seedTime = seedTime;
-      targetLaneObj.marcaMinima = marcaMinima;
-      importedCount++;
-      lastTargetHeatId = targetHeatId;
-    }
-  });
-
-  if (importedCount === 0) {
-    alert("No se pudo importar ningún registro. Revisa que el formato de las columnas sea correcto.");
-    return;
-  }
-
-  if ((maxLaneDetected + 1) > SwimStore.state.activeLanes) {
-    SwimStore.state.activeLanes = maxLaneDetected + 1;
-    const laneSelect = document.getElementById('input-lanes');
-    if (!Array.from(laneSelect.options).some(opt => parseInt(opt.value) === SwimStore.state.activeLanes)) {
-      const newOpt = document.createElement('option');
-      newOpt.value = SwimStore.state.activeLanes;
-      newOpt.text = `${SwimStore.state.activeLanes} Carriles (Importado)`;
-      laneSelect.appendChild(newOpt);
-    }
-    laneSelect.value = SwimStore.state.activeLanes;
-  }
-
-  saveCurrentHeatState();
-  renderHeatSelectOptions();
-  if (lastTargetHeatId) {
-    SwimStore.state.currentHeatId = parseInt(lastTargetHeatId);
-    document.getElementById('heat-select').value = SwimStore.state.currentHeatId;
-    loadHeatState(SwimStore.state.currentHeatId);
-  }
-  autoSaveToStorage();
-  closeRosterModal();
-  alert(`¡Sincronización de series exitosa! ${importedCount} nadadores importados correctamente.`);
 }
 
 function adjustSplitsToOfficial(laneNum) {
@@ -1986,16 +1887,51 @@ function adjustSplitsToOfficial(laneNum) {
     if (recordedTotalMs > 0) {
       const ratio = officialMs / recordedTotalMs;
       for (let i = 0; i <= lastValidIdx; i++) {
-        laneObj.splits[i].totalMs = Math.round(laneObj.splits[i].totalMs * ratio);
+        if (laneObj.splits[i] && laneObj.splits[i].totalMs !== null) {
+          laneObj.splits[i].totalMs = Math.round(laneObj.splits[i].totalMs * ratio);
+        }
       }
     }
   }
 
   recalculateLaneByNumber(laneNum);
   updateLaneHeaderColor(laneNum);
-  autoSaveToStorage();
+  autoSaveToStorage(true);
 }
 
+function attachDoubleTapEvent(element, laneNum) {
+  let lastTap = 0;
+  element.ondblclick = () => editSwimmerInfo(laneNum);
+  element.addEventListener("touchend", function(e) {
+    const currentTime = Date.now();
+    const tapLength = currentTime - lastTap;
+    if (tapLength < 300 && tapLength > 0) {
+      e.preventDefault();
+      editSwimmerInfo(laneNum);
+    }
+    lastTap = currentTime;
+  });
+}
+
+function editSwimmerInfo(laneNum) {
+  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
+  if (!h) return;
+  const laneObj = h.laneData.find(l => l.lane === laneNum);
+  if (!laneObj) return;
+  const newName = prompt(`Ingresa el nombre del nadador para el Carril ${laneNum}:`, laneObj.swimmerName || "");
+  if (newName !== null) {
+    laneObj.swimmerName = newName.trim();
+    const newSeed = prompt("Ingresa el tiempo de siembra (ej. 2:16.20):", laneObj.seedTime || "");
+    if (newSeed !== null) laneObj.seedTime = newSeed.trim();
+    renderLanes();
+    loadHeatState(SwimStore.state.currentHeatId);
+    autoSaveToStorage(true);
+  }
+}
+
+/* ============================================================================
+ * 8. TARJETAS DE TIEMPO, DRAG & DROP Y GESTOS TÁCTILES
+ * ============================================================================ */
 let touchDragElement = null;
 let touchClone = null;
 let touchHoldTimer = null;
@@ -2004,10 +1940,10 @@ let touchStartY = 0;
 
 function addTouchEvents(el) {
   if (el.dataset.touchBound === "true") return;
-  el.addEventListener('touchstart', handleTouchStart, { passive: true });
-  el.addEventListener('touchmove', handleTouchMove, { passive: false });
-  el.addEventListener('touchend', handleTouchEnd, { passive: true });
-  el.addEventListener('touchcancel', handleTouchCancel, { passive: true });
+  el.addEventListener("touchstart", handleTouchStart, { passive: true });
+  el.addEventListener("touchmove", handleTouchMove, { passive: false });
+  el.addEventListener("touchend", handleTouchEnd, { passive: true });
+  el.addEventListener("touchcancel", handleTouchCancel, { passive: true });
   el.dataset.touchBound = "true";
 }
 
@@ -2020,10 +1956,10 @@ function handleTouchStart(e) {
 
   touchHoldTimer = setTimeout(() => {
     touchDragElement = currentTarget;
-    touchDragElement.classList.add('hold-active');
+    touchDragElement.classList.add("hold-active");
     selectSourceElement(touchDragElement);
     touchClone = touchDragElement.cloneNode(true);
-    touchClone.classList.add('drag-clone');
+    touchClone.classList.add("drag-clone");
     document.body.appendChild(touchClone);
     moveCloneAt(touchStartX, touchStartY);
   }, 250);
@@ -2041,27 +1977,27 @@ function handleTouchMove(e) {
   e.preventDefault();
   moveCloneAt(touch.clientX, touch.clientY);
   const elemBelow = document.elementFromPoint(touch.clientX, touch.clientY);
-  document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+  document.querySelectorAll(".drag-over").forEach(el => el.classList.remove("drag-over"));
   if (elemBelow) {
-    const targetZone = elemBelow.closest('.split-cell, #cards-pool, #btn-duplicate, #btn-delete');
-    if (targetZone) targetZone.classList.add('drag-over');
+    const targetZone = elemBelow.closest(".split-cell, #cards-pool, #btn-duplicate, #btn-delete");
+    if (targetZone) targetZone.classList.add("drag-over");
   }
 }
 
 function handleTouchEnd(e) {
   if (touchHoldTimer) { clearTimeout(touchHoldTimer); touchHoldTimer = null; }
   if (!touchDragElement) return;
-  touchDragElement.classList.remove('hold-active');
+  touchDragElement.classList.remove("hold-active");
   if (touchClone) { touchClone.remove(); touchClone = null; }
-  document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+  document.querySelectorAll(".drag-over").forEach(el => el.classList.remove("drag-over"));
 
   const touch = e.changedTouches[0];
   const elemBelow = document.elementFromPoint(touch.clientX, touch.clientY);
   if (elemBelow) {
-    const splitCell = elemBelow.closest('.split-cell');
-    const pool = elemBelow.closest('#cards-pool');
-    const dupBtn = elemBelow.closest('#btn-duplicate');
-    const delBtn = elemBelow.closest('#btn-delete');
+    const splitCell = elemBelow.closest(".split-cell");
+    const pool = elemBelow.closest("#cards-pool");
+    const dupBtn = elemBelow.closest("#btn-duplicate");
+    const delBtn = elemBelow.closest("#btn-delete");
     if (splitCell) executeMove(touchDragElement, splitCell);
     else if (pool) executeMoveToPool(touchDragElement);
     else if (dupBtn) executeDuplicate(touchDragElement);
@@ -2073,33 +2009,33 @@ function handleTouchEnd(e) {
 function handleTouchCancel() {
   if (touchHoldTimer) { clearTimeout(touchHoldTimer); touchHoldTimer = null; }
   if (touchDragElement) {
-    touchDragElement.classList.remove('hold-active');
+    touchDragElement.classList.remove("hold-active");
     if (touchClone) { touchClone.remove(); touchClone = null; }
     touchDragElement = null;
   }
-  document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+  document.querySelectorAll(".drag-over").forEach(el => el.classList.remove("drag-over"));
 }
 
 function moveCloneAt(x, y) {
   if (touchClone) {
-    touchClone.style.left = x + 'px';
-    touchClone.style.top = y + 'px';
+    touchClone.style.left = x + "px";
+    touchClone.style.top = y + "px";
   }
 }
 
 function selectSourceElement(el) {
-  document.querySelectorAll('.selected').forEach(c => c.classList.remove('selected'));
-  el.classList.add('selected');
+  document.querySelectorAll(".selected").forEach(c => c.classList.remove("selected"));
+  el.classList.add("selected");
   selectedSource = el;
 }
 
 function handleCellTap(targetCell) {
   if (!selectedSource) {
-    if (targetCell.classList.contains('has-data')) selectSourceElement(targetCell);
+    if (targetCell.classList.contains("has-data")) selectSourceElement(targetCell);
     return;
   }
   if (selectedSource === targetCell) {
-    selectedSource.classList.remove('selected');
+    selectedSource.classList.remove("selected");
     selectedSource = null;
     return;
   }
@@ -2107,27 +2043,28 @@ function handleCellTap(targetCell) {
 }
 
 function handlePoolTap() {
-  if (selectedSource && selectedSource.classList.contains('split-cell')) {
+  if (selectedSource && selectedSource.classList.contains("split-cell")) {
     executeMoveToPool(selectedSource);
   }
 }
 
 function executeMove(sourceEl, targetCell) {
   const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-  const targetLaneNum = parseInt(targetCell.dataset.lane);
-  const targetSplitIdx = parseInt(targetCell.dataset.split);
+  if (!h) return;
+  const targetLaneNum = parseInt(targetCell.dataset.lane, 10);
+  const targetSplitIdx = parseInt(targetCell.dataset.split, 10);
   const targetLaneObj = h.laneData.find(l => l.lane === targetLaneNum);
   if (!targetLaneObj) return;
 
   let timeMs = 0;
   let cardId = sourceEl.id;
 
-  if (sourceEl.classList.contains('time-card')) {
-    timeMs = parseInt(sourceEl.dataset.ms);
+  if (sourceEl.classList.contains("time-card")) {
+    timeMs = parseInt(sourceEl.dataset.ms, 10);
     sourceEl.remove();
-  } else if (sourceEl.classList.contains('split-cell')) {
-    const sourceLane = parseInt(sourceEl.dataset.lane);
-    const sourceSplit = parseInt(sourceEl.dataset.split);
+  } else if (sourceEl.classList.contains("split-cell")) {
+    const sourceLane = parseInt(sourceEl.dataset.lane, 10);
+    const sourceSplit = parseInt(sourceEl.dataset.split, 10);
     const sourceLaneObj = h.laneData.find(l => l.lane === sourceLane);
     if (!sourceLaneObj) return;
     const sourceData = sourceLaneObj.splits[sourceSplit];
@@ -2149,276 +2086,706 @@ function executeMove(sourceEl, targetCell) {
   recalculateLaneByNumber(targetLaneNum);
 
   if (selectedSource) {
-    selectedSource.classList.remove('selected');
+    selectedSource.classList.remove("selected");
     selectedSource = null;
   }
-  document.querySelectorAll('.selected').forEach(c => c.classList.remove('selected'));
-  autoSaveToStorage();
+  document.querySelectorAll(".selected").forEach(c => c.classList.remove("selected"));
+  autoSaveToStorage(true);
 }
 
 function executeMoveToPool(sourceEl) {
   const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-  if (sourceEl.classList.contains('split-cell')) {
-    const laneNum = parseInt(sourceEl.dataset.lane);
-    const splitIdx = parseInt(sourceEl.dataset.split);
+  if (h && sourceEl.classList.contains("split-cell")) {
+    const laneNum = parseInt(sourceEl.dataset.lane, 10);
+    const splitIdx = parseInt(sourceEl.dataset.split, 10);
     const laneObj = h.laneData.find(l => l.lane === laneNum);
     if (laneObj && laneObj.splits[splitIdx]) {
       returnTimeToPool(laneObj.splits[splitIdx].totalMs, laneObj.splits[splitIdx].cardId);
       laneObj.splits[splitIdx] = null;
       recalculateLaneByNumber(laneNum);
-      autoSaveToStorage();
+      autoSaveToStorage(true);
     }
   }
-  if (selectedSource) { selectedSource.classList.remove('selected'); selectedSource = null; }
-  document.querySelectorAll('.selected').forEach(c => c.classList.remove('selected'));
+  if (selectedSource) { selectedSource.classList.remove("selected"); selectedSource = null; }
+  document.querySelectorAll(".selected").forEach(c => c.classList.remove("selected"));
 }
 
 function executeDuplicate(sourceEl) {
   let timeMs = 0;
-  if (sourceEl.classList.contains('time-card')) {
-    timeMs = parseInt(sourceEl.dataset.ms);
-  } else if (sourceEl.classList.contains('split-cell')) {
+  if (sourceEl.classList.contains("time-card")) {
+    timeMs = parseInt(sourceEl.dataset.ms, 10);
+  } else if (sourceEl.classList.contains("split-cell")) {
     const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-    const laneObj = h.laneData.find(l => l.lane === parseInt(sourceEl.dataset.lane));
-    if (laneObj && laneObj.splits[parseInt(sourceEl.dataset.split)]) {
-      timeMs = laneObj.splits[parseInt(sourceEl.dataset.split)].totalMs;
+    const laneObj = h && h.laneData.find(l => l.lane === parseInt(sourceEl.dataset.lane, 10));
+    const splitIdx = parseInt(sourceEl.dataset.split, 10);
+    if (laneObj && laneObj.splits[splitIdx]) {
+      timeMs = laneObj.splits[splitIdx].totalMs;
     }
   }
   if (timeMs > 0) {
     createTimeCard(timeMs);
-    autoSaveToStorage();
+    autoSaveToStorage(true);
   }
-  if (selectedSource) { selectedSource.classList.remove('selected'); selectedSource = null; }
-  document.querySelectorAll('.selected').forEach(c => c.classList.remove('selected'));
+  if (selectedSource) { selectedSource.classList.remove("selected"); selectedSource = null; }
+  document.querySelectorAll(".selected").forEach(c => c.classList.remove("selected"));
 }
 
 function executeDelete(sourceEl) {
   const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-  if (sourceEl.classList.contains('time-card')) {
+  if (sourceEl.classList.contains("time-card")) {
     sourceEl.remove();
-  } else if (sourceEl.classList.contains('split-cell')) {
-    const laneNum = parseInt(sourceEl.dataset.lane);
-    const splitIdx = parseInt(sourceEl.dataset.split);
+  } else if (h && sourceEl.classList.contains("split-cell")) {
+    const laneNum = parseInt(sourceEl.dataset.lane, 10);
+    const splitIdx = parseInt(sourceEl.dataset.split, 10);
     const laneObj = h.laneData.find(l => l.lane === laneNum);
     if (laneObj && laneObj.splits[splitIdx]) {
       laneObj.splits[splitIdx] = null;
       recalculateLaneByNumber(laneNum);
     }
   }
-  if (selectedSource) { selectedSource.classList.remove('selected'); selectedSource = null; }
-  document.querySelectorAll('.selected').forEach(c => c.classList.remove('selected'));
-  autoSaveToStorage();
+  if (selectedSource) { selectedSource.classList.remove("selected"); selectedSource = null; }
+  document.querySelectorAll(".selected").forEach(c => c.classList.remove("selected"));
+  autoSaveToStorage(true);
 }
 
 function allowDrop(e) { e.preventDefault(); }
-function dropToCell(e) { e.preventDefault(); e.currentTarget.classList.remove('drag-over'); const d = document.getElementById(e.dataTransfer.getData('text/plain')); if (d) executeMove(d, e.currentTarget); }
-function dropToPool(e) { e.preventDefault(); document.getElementById('cards-pool').classList.remove('drag-over'); const d = document.getElementById(e.dataTransfer.getData('text/plain')); if (d) executeMoveToPool(d); }
-function dropDuplicate(e) { e.preventDefault(); document.getElementById('btn-duplicate').classList.remove('drag-over'); const d = document.getElementById(e.dataTransfer.getData('text/plain')); if (d) executeDuplicate(d); }
-function dropDelete(e) { e.preventDefault(); document.getElementById('btn-delete').classList.remove('drag-over'); const d = document.getElementById(e.dataTransfer.getData('text/plain')); if (d) executeDelete(d); }
+function dropToCell(e) { e.preventDefault(); e.currentTarget.classList.remove("drag-over"); const d = document.getElementById(e.dataTransfer.getData("text/plain")); if (d) executeMove(d, e.currentTarget); }
+function dropToPool(e) { e.preventDefault(); document.getElementById("cards-pool").classList.remove("drag-over"); const d = document.getElementById(e.dataTransfer.getData("text/plain")); if (d) executeMoveToPool(d); }
+function dropDuplicate(e) { e.preventDefault(); document.getElementById("btn-duplicate").classList.remove("drag-over"); const d = document.getElementById(e.dataTransfer.getData("text/plain")); if (d) executeDuplicate(d); }
+function dropDelete(e) { e.preventDefault(); document.getElementById("btn-delete").classList.remove("drag-over"); const d = document.getElementById(e.dataTransfer.getData("text/plain")); if (d) executeDelete(d); }
 function duplicateSelectedCard() { if (selectedSource) executeDuplicate(selectedSource); }
 function deleteSelectedCard() { if (selectedSource) executeDelete(selectedSource); }
 
 function createTimeCard(ms, id = null, isNewSplit = false) {
-  if (!id) { SwimStore.state.cardIdCounter++; id = `card-${SwimStore.state.cardIdCounter}`; }
-  const card = document.createElement('div');
-  card.className = 'time-card';
+  if (!id) {
+    SwimStore.state.cardIdCounter++;
+    id = `card-${SwimStore.state.cardIdCounter}`;
+  }
+  const card = document.createElement("div");
+  card.className = "time-card";
   card.id = id;
   card.draggable = true;
   card.dataset.ms = ms;
-  if (isNewSplit) card.dataset.isNewSplit = 'true';
+  if (isNewSplit) card.dataset.isNewSplit = "true";
   card.innerText = formatTime(ms);
-  card.ondragstart = (e) => { e.dataTransfer.setData('text/plain', card.id); selectSourceElement(card); };
-  card.onclick = (e) => { e.stopPropagation(); selectSourceElement(card); };
+  card.ondragstart = (e) => {
+    e.dataTransfer.setData("text/plain", card.id);
+    selectSourceElement(card);
+  };
+  card.onclick = (e) => {
+    e.stopPropagation();
+    selectSourceElement(card);
+  };
   addTouchEvents(card);
-  document.getElementById('cards-pool').appendChild(card);
+  document.getElementById("cards-pool").appendChild(card);
   return card;
 }
 
 function returnTimeToPool(ms, id) { createTimeCard(ms, id); }
 
-function recalculateLaneByNumber(laneNum) {
-  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-  const laneObj = h.laneData.find(l => l.lane === laneNum);
-  const laneRow = document.querySelector(`.lane-row[data-lane-number="${laneNum}"]`);
-  if (!laneRow || !laneObj) return;
-  const cells = laneRow.querySelectorAll('.split-cell');
-  let prevTime = 0;
+/* ============================================================================
+ * 9. FOTOGRAFÍAS DE TABLERO (COMPRESIÓN + VISOR ZOOM/PAN)
+ * ============================================================================ */
+function compressImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onerror = () => resolve(e.target.result);
+      img.onload = () => {
+        let width = img.naturalWidth || img.width;
+        let height = img.naturalHeight || img.height;
 
-  laneObj.splits.forEach((data, sIdx) => {
-    const cell = cells[sIdx];
-    if (!cell) return;
-    cell.innerHTML = "";
-    const label = document.createElement('span');
-    label.className = 'split-label';
-    label.innerText = `Split #${sIdx + 1}`;
-    cell.appendChild(label);
+        if (width > MAX_PHOTO_DIMENSION || height > MAX_PHOTO_DIMENSION) {
+          const ratio = Math.min(MAX_PHOTO_DIMENSION / width, MAX_PHOTO_DIMENSION / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
 
-    if (data && data.totalMs !== null) {
-      cell.classList.add('has-data');
-      cell.draggable = true;
-      cell.ondragstart = (e) => { e.dataTransfer.setData('text/plain', cell.id); selectSourceElement(cell); };
-      addTouchEvents(cell);
-      const ms = data.totalMs;
-      const partialMs = ms - prevTime;
-      prevTime = ms;
-
-      const totalSpan = document.createElement('span');
-      totalSpan.className = 'split-total';
-      totalSpan.innerText = formatTime(ms);
-
-      const partialSpan = document.createElement('span');
-      partialSpan.className = 'split-partial';
-      partialSpan.innerText = `+${formatTime(partialMs)}`;
-
-      cell.appendChild(totalSpan);
-      cell.appendChild(partialSpan);
-    } else {
-      cell.classList.remove('has-data');
-      cell.draggable = false;
-    }
-  });
-  updateLaneHeaderColor(laneNum);
-}
-
-function handleBigButtonClick() {
-  const now = performance.now();
-  if (now - lastBigButtonPressTime < 40) return;
-  lastBigButtonPressTime = now;
-
-  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-  if (!h.isRunning && !h.isPaused) {
-    h.isRunning = true;
-    h.isPaused = false;
-    h.startTime = performance.now() - h.elapsedTime;
-    timerWorker.postMessage('start');
-    setBigButton("SPLIT", "#d32f2f");
-    autoSaveToStorage();
-  } else if (h.isRunning) {
-    const currentMs = performance.now() - h.startTime;
-    const visibleRows = document.querySelectorAll('.lane-row');
-    if (visibleRows.length === 1) {
-      const singleLaneNum = parseInt(visibleRows[0].dataset.laneNumber);
-      const laneObj = h.laneData.find(l => l.lane === singleLaneNum);
-      if (laneObj) {
-        const emptyIndex = laneObj.splits.findIndex(s => s === null);
-        if (emptyIndex !== -1) {
-          SwimStore.state.cardIdCounter++;
-          laneObj.splits[emptyIndex] = { totalMs: currentMs, cardId: `card-${SwimStore.state.cardIdCounter}` };
-          recalculateLaneByNumber(singleLaneNum);
-          autoSaveToStorage();
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(e.target.result);
           return;
         }
-      }
-    }
-    createTimeCard(currentMs, null, true);
-    autoSaveToStorage();
-  } else if (h.isPaused) {
-    resetClock();
-  }
-}
-
-function stopClock() {
-  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-  if (h.isRunning) {
-    timerWorker.postMessage('stop');
-    h.isRunning = false;
-    h.isPaused = true;
-  }
-  setBigButton("RESET", "#0288d1");
-  autoSaveToStorage();
-}
-
-function resetClock() {
-  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-  timerWorker.postMessage('stop');
-  h.isRunning = false;
-  h.isPaused = false;
-  h.elapsedTime = 0;
-  document.getElementById('clock-display').innerText = "00:00.00";
-  setBigButton("START", "#2e7d32");
-  document.getElementById('cards-pool').innerHTML = "";
-  h.cards = [];
-  h.attachedPhotos = [];
-  h.laneData.forEach((l) => {
-    l.splits = Array(h.activeSplits).fill(null);
-    l.officialTime = "";
+        ctx.drawImage(img, 0, 0, width, height);
+        try {
+          resolve(canvas.toDataURL("image/jpeg", PHOTO_JPEG_QUALITY));
+        } catch {
+          resolve(e.target.result);
+        }
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
   });
-  renderLanes();
-  renderPhotoPanel();
-  autoSaveToStorage();
 }
 
-function setBigButton(text, bgColor) {
-  document.getElementById('big-button-label').innerText = text;
-  document.getElementById('big-button-container').style.background = bgColor;
-}
-
-function updateClock() {
+function triggerCameraInput() {
   const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
-  if (!h || !h.isRunning) return;
-  h.elapsedTime = performance.now() - h.startTime;
-  document.getElementById('clock-display').innerText = formatTime(h.elapsedTime);
+  if (!h) return;
+  if (!h.attachedPhotos) h.attachedPhotos = [];
+  if (h.attachedPhotos.length >= MAX_PHOTOS_PER_HEAT) {
+    alert(`Se ha alcanzado el límite máximo de ${MAX_PHOTOS_PER_HEAT} fotografías para esta prueba.`);
+    return;
+  }
+  document.getElementById("camera-file-input").click();
 }
 
-function formatTime(ms) {
-  const minutes = Math.floor(ms / 60000);
-  const seconds = Math.floor((ms % 60000) / 1000);
-  const hundredths = Math.floor((ms % 1000) / 10);
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(hundredths).padStart(2, '0')}`;
+async function handlePhotoSelect(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
+  if (!h) return;
+  if (!h.attachedPhotos) h.attachedPhotos = [];
+  if (h.attachedPhotos.length >= MAX_PHOTOS_PER_HEAT) {
+    alert(`Se ha alcanzado el límite máximo de ${MAX_PHOTOS_PER_HEAT} fotografías para esta prueba.`);
+    event.target.value = "";
+    return;
+  }
+
+  try {
+    const compressedDataUrl = await compressImageFile(file);
+    const photoId = "photo_" + Date.now();
+    const photoMeta = {
+      id: photoId,
+      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+      name: file.name || `Foto_${h.attachedPhotos.length + 1}.jpg`
+    };
+    h.attachedPhotos.push(photoMeta);
+
+    await savePhotoToIDB({ id: photoId, dataUrl: compressedDataUrl });
+    renderPhotoPanel();
+    autoSaveToStorage(false);
+  } catch (err) {
+    console.error("Error procesando fotografía:", err);
+    alert("No se pudo guardar la fotografía.");
+  } finally {
+    event.target.value = "";
+  }
 }
 
-function parseTimeToMs(timeStr) {
-  if (!timeStr) return NaN;
-  timeStr = timeStr.trim().split(' ')[0];
-  let parts = timeStr.split(':');
-  let minutes = 0, seconds = 0, hundredths = 0;
-  if (parts.length === 2) {
-    minutes = parseInt(parts[0], 10) || 0;
-    let secParts = parts[1].split('.');
-    seconds = parseInt(secParts[0], 10) || 0;
-    hundredths = parseInt((secParts[1] || "0").padEnd(2, '0').slice(0, 2), 10) || 0;
-  } else if (parts.length === 1) {
-    let secParts = parts[0].split('.');
-    seconds = parseInt(secParts[0], 10) || 0;
-    hundredths = parseInt((secParts[1] || "0").padEnd(2, '0').slice(0, 2), 10) || 0;
+async function renderPhotoPanel() {
+  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
+  const panel = document.getElementById("photo-footer-panel");
+  const btnAdd = document.getElementById("btn-add-photo");
+  if (!h || !panel) return;
+  if (!h.attachedPhotos) h.attachedPhotos = [];
+
+  if (btnAdd) {
+    btnAdd.innerText = `📷 Tomar Foto (${h.attachedPhotos.length}/${MAX_PHOTOS_PER_HEAT})`;
+    btnAdd.style.opacity = h.attachedPhotos.length >= MAX_PHOTOS_PER_HEAT ? "0.6" : "1";
+  }
+
+  if (h.attachedPhotos.length === 0) {
+    panel.style.display = "none";
+    panel.innerHTML = "";
+    return;
+  }
+
+  panel.style.display = "flex";
+  panel.innerHTML = "";
+
+  for (let idx = 0; idx < h.attachedPhotos.length; idx++) {
+    const photoMeta = h.attachedPhotos[idx];
+    const item = document.createElement("div");
+    item.className = "footer-photo-item";
+
+    const img = document.createElement("img");
+    img.className = "footer-photo-thumb";
+    img.src = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='50' height='50'><rect width='50' height='50' fill='#fdf2f2'/></svg>";
+
+    if (photoMeta.dataUrl) {
+      img.src = photoMeta.dataUrl;
+    } else {
+      getPhotoFromIDB(photoMeta.id).then(photoData => {
+        if (photoData && photoData.dataUrl) img.src = photoData.dataUrl;
+      });
+    }
+    img.onclick = () => viewPhoto(idx);
+
+    const details = document.createElement("div");
+    details.className = "footer-photo-details";
+
+    const title = document.createElement("div");
+    title.className = "footer-photo-title";
+    title.innerText = `Foto ${idx + 1} de ${MAX_PHOTOS_PER_HEAT} (${photoMeta.timestamp})`;
+
+    const filename = document.createElement("div");
+    filename.className = "footer-photo-filename";
+    filename.innerText = photoMeta.name || `Foto_${idx + 1}`;
+
+    details.appendChild(title);
+    details.appendChild(filename);
+
+    const actions = document.createElement("div");
+    actions.className = "footer-photo-actions";
+
+    const btnView = document.createElement("button");
+    btnView.className = "header-btn";
+    btnView.style.cssText = "padding: 4px 8px; font-size: 11px;";
+    btnView.innerText = "👁️";
+    btnView.onclick = () => viewPhoto(idx);
+
+    const btnDel = document.createElement("button");
+    btnDel.className = "header-btn";
+    btnDel.style.cssText = "padding: 4px 8px; font-size: 11px; color: #d32f2f; border-color: #ef9a9a;";
+    btnDel.innerText = "🗑️";
+    btnDel.onclick = () => deletePhoto(idx);
+
+    actions.appendChild(btnView);
+    actions.appendChild(btnDel);
+
+    item.appendChild(img);
+    item.appendChild(details);
+    item.appendChild(actions);
+    panel.appendChild(item);
+  }
+}
+
+let imgScale = 1, imgPointX = 0, imgPointY = 0;
+let imgPanning = false, imgStart = { x: 0, y: 0 }, imgInitialPinchDist = 0;
+
+async function viewPhoto(index) {
+  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
+  if (!h || !h.attachedPhotos || !h.attachedPhotos[index]) return;
+  SwimStore.state.activeModalPhotoIndex = index;
+
+  const photoMeta = h.attachedPhotos[index];
+  let finalDataUrl = photoMeta.dataUrl;
+  if (!finalDataUrl) {
+    const photoData = await getPhotoFromIDB(photoMeta.id);
+    if (photoData) finalDataUrl = photoData.dataUrl;
+  }
+
+  const modalImg = document.getElementById("full-image-preview");
+  modalImg.src = finalDataUrl || "";
+  imgScale = 1;
+  imgPointX = 0;
+  imgPointY = 0;
+  modalImg.style.transform = "translate(0px, 0px) scale(1)";
+  document.getElementById("image-modal").classList.add("open");
+}
+
+function closePhotoModal() {
+  SwimStore.state.activeModalPhotoIndex = null;
+  document.getElementById("image-modal").classList.remove("open");
+}
+
+async function downloadPhotoModalActive() {
+  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
+  const idx = SwimStore.state.activeModalPhotoIndex;
+  if (idx === null || !h || !h.attachedPhotos[idx]) return;
+
+  const photoMeta = h.attachedPhotos[idx];
+  let finalDataUrl = photoMeta.dataUrl;
+  if (!finalDataUrl) {
+    const photoData = await getPhotoFromIDB(photoMeta.id);
+    if (photoData) finalDataUrl = photoData.dataUrl;
+  }
+  if (!finalDataUrl) return;
+
+  const a = document.createElement("a");
+  a.href = finalDataUrl;
+  a.download = `${getFormattedTournamentLabel()}_${h.name.replace(/\s+/g, "_")}_Foto_${idx + 1}.jpg`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function deletePhoto(index) {
+  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
+  if (!h || !h.attachedPhotos || !h.attachedPhotos[index]) return;
+
+  if (confirm(`¿Eliminar la Foto ${index + 1}?`)) {
+    const photoId = h.attachedPhotos[index].id;
+    deletePhotoFromIDB(photoId).then(() => {
+      h.attachedPhotos.splice(index, 1);
+      renderPhotoPanel();
+      autoSaveToStorage(false);
+    });
+  }
+}
+
+/* ============================================================================
+ * 10. MODALES, CONFIGURACIÓN Y RESPALDO JSON
+ * ============================================================================ */
+function updateMetaDisplays() {
+  document.getElementById("tournament-meta-display").innerText = getFormattedTournamentLabel();
+  document.getElementById("coach-name-display").innerText = SwimStore.state.coachName;
+}
+
+function toggleFullScreen() {
+  if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+    if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+    else if (document.documentElement.webkitRequestFullscreen) document.documentElement.webkitRequestFullscreen();
   } else {
-    return NaN;
+    if (document.exitFullscreen) document.exitFullscreen();
+    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
   }
-  return (minutes * 60000) + (seconds * 1000) + (hundredths * 10);
 }
 
-function applyFormatting(inputEl) {
-  let val = inputEl.value.trim();
-  if (!val) return;
-  val = val.replace(',', '.');
-  if (/^\d+$/.test(val)) {
-    if (val.length === 4) val = val.slice(0, 2) + '.' + val.slice(2);
-    else if (val.length >= 5) val = val.slice(0, -4) + ':' + val.slice(-4, -2) + '.' + val.slice(-2);
-  }
-  let ms = parseTimeToMs(val);
-  if (!isNaN(ms) && ms > 0) inputEl.value = formatTime(ms);
+function openFileModal() { document.getElementById("file-options-modal").classList.add("open"); }
+function closeFileModal() { document.getElementById("file-options-modal").classList.remove("open"); }
+function openOffsetModal() { document.getElementById("offset-modal").classList.add("open"); }
+function closeOffsetModal() {
+  document.getElementById("manual-offset-input").value = "";
+  document.getElementById("offset-modal").classList.remove("open");
+}
+function openRosterModal() { document.getElementById("roster-modal").classList.add("open"); }
+function closeRosterModal() {
+  document.getElementById("roster-modal").classList.remove("open");
+  document.getElementById("roster-file-input").value = "";
+  document.getElementById("roster-text-input").value = "";
 }
 
-const imageModalBox = document.getElementById('image-modal').querySelector('.modal-content');
-const previewImage = document.getElementById('full-image-preview');
+function openSaveSyncModal() {
+  document.getElementById("input-webapp-url").value = SwimStore.state.googleWebAppUrl || "";
+  document.getElementById("save-sync-modal").classList.add("open");
+}
+
+function closeSaveSyncModal() {
+  const inputUrl = document.getElementById("input-webapp-url").value.trim();
+  if (inputUrl === "" || isValidHttpsUrl(inputUrl)) {
+    SwimStore.state.googleWebAppUrl = inputUrl;
+    autoSaveToStorage(false);
+  }
+  document.getElementById("save-sync-modal").classList.remove("open");
+}
+
+function applySyncUrlAndSync() {
+  const inputUrl = document.getElementById("input-webapp-url").value.trim();
+  if (!isValidHttpsUrl(inputUrl)) {
+    alert("⚠️ Ingresa una URL HTTPS válida de Google Apps Script.");
+    return;
+  }
+  SwimStore.state.googleWebAppUrl = inputUrl;
+  autoSaveToStorage(false);
+  syncToGoogleSheet();
+  alert("Sincronización en curso. Revisa el estado en la barra inferior.");
+}
+
+function openSettings() {
+  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
+  document.getElementById("input-tournament-name").value = SwimStore.state.tournamentName;
+  document.getElementById("input-session-type").value = SwimStore.state.sessionType;
+  document.getElementById("input-coach").value = SwimStore.state.coachName;
+  ensureLaneOptionExists(SwimStore.state.activeLanes);
+  if (h) document.getElementById("input-splits").value = h.activeSplits || 4;
+  document.getElementById("settings-modal").classList.add("open");
+}
+
+function closeSettings() {
+  document.getElementById("settings-modal").classList.remove("open");
+}
+
+function saveSettings() {
+  SwimStore.state.tournamentName = document.getElementById("input-tournament-name").value.trim() || "Torneo";
+  SwimStore.state.sessionType = document.getElementById("input-session-type").value;
+  SwimStore.state.coachName = document.getElementById("input-coach").value.trim() || "Entrenador";
+
+  const newActiveLanes = parseInt(document.getElementById("input-lanes").value, 10);
+  const newSplits = parseInt(document.getElementById("input-splits").value, 10);
+
+  if (!isNaN(newActiveLanes) && newActiveLanes > 0) SwimStore.state.activeLanes = newActiveLanes;
+
+  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
+  if (h && !isNaN(newSplits) && newSplits > 0 && newSplits <= 25) {
+    h.activeSplits = newSplits;
+    h.laneData.forEach(l => {
+      while (l.splits.length < newSplits) l.splits.push(null);
+      if (l.splits.length > newSplits) l.splits = l.splits.slice(0, newSplits);
+    });
+  }
+
+  for (const hId in SwimStore.state.heatsData) {
+    const heat = SwimStore.state.heatsData[hId];
+    while (heat.laneData.length < SwimStore.state.activeLanes) {
+      heat.laneData.push(createEmptyLane(heat.laneData.length, heat.activeSplits || 4));
+    }
+  }
+
+  updateMetaDisplays();
+  renderLanes();
+  closeSettings();
+  autoSaveToStorage(true);
+  alert("Configuración del Torneo guardada con éxito.");
+}
+
+function openUnhideLaneModal() {
+  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
+  const listContainer = document.getElementById("hidden-lanes-list-container");
+  listContainer.innerHTML = "";
+
+  if (!h || !h.hiddenLanes || h.hiddenLanes.length === 0) {
+    const emptyMsg = document.createElement("p");
+    emptyMsg.style.cssText = "font-size: 12px; color: #666; text-align: center; padding: 10px;";
+    emptyMsg.innerText = "No hay carriles ocultos en esta serie.";
+    listContainer.appendChild(emptyMsg);
+    document.getElementById("unhide-lane-modal").classList.add("open");
+    return;
+  }
+
+  h.hiddenLanes.sort((a, b) => a - b).forEach(laneNum => {
+    const label = document.createElement("label");
+    label.style.cssText = "display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: bold; cursor: pointer; padding: 6px; background: #f8f9fa; border-radius: 4px; border: 1px solid #ddd;";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = laneNum;
+    checkbox.className = "unhide-checkbox";
+    checkbox.style.cssText = "width: 16px; height: 16px; cursor: pointer;";
+    const textSpan = document.createElement("span");
+    textSpan.innerText = `Carril ${laneNum}`;
+    label.appendChild(checkbox);
+    label.appendChild(textSpan);
+    listContainer.appendChild(label);
+  });
+  document.getElementById("unhide-lane-modal").classList.add("open");
+}
+
+function closeUnhideLaneModal() {
+  document.getElementById("unhide-lane-modal").classList.remove("open");
+}
+
+function restoreSelectedHiddenLanes() {
+  const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
+  if (!h) return;
+  const checkboxes = document.querySelectorAll(".unhide-checkbox:checked");
+  if (checkboxes.length === 0) {
+    alert("Por favor selecciona al menos un carril para restaurar.");
+    return;
+  }
+  const lanesToRestore = Array.from(checkboxes).map(cb => parseInt(cb.value, 10));
+  h.hiddenLanes = h.hiddenLanes.filter(l => !lanesToRestore.includes(l));
+  renderLanes();
+  autoSaveToStorage(false, true);
+  closeUnhideLaneModal();
+}
+
+function exportSessionJSON() {
+  saveCurrentHeatState();
+  const stateToExport = {
+    tournamentName: SwimStore.state.tournamentName,
+    sessionType: SwimStore.state.sessionType,
+    coachName: SwimStore.state.coachName,
+    heatsData: SwimStore.state.heatsData,
+    currentHeatId: SwimStore.state.currentHeatId,
+    totalHeatsCount: SwimStore.state.totalHeatsCount,
+    activeLanes: SwimStore.state.activeLanes,
+    cardIdCounter: SwimStore.state.cardIdCounter,
+    exportedAt: new Date().toISOString()
+  };
+  const jsonStr = JSON.stringify(stateToExport, null, 2);
+  const blob = new Blob([jsonStr], { type: "application/json" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = `${getFormattedTournamentLabel()}_Respaldo.json`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(link.href);
+}
+
+function triggerImportSession() {
+  document.getElementById("session-file-input").click();
+}
+
+function importSessionJSON(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (!parsed || typeof parsed.heatsData !== "object" || Object.keys(parsed.heatsData).length === 0) {
+        alert("El archivo no tiene una estructura de sesión válida.");
+        return;
+      }
+      if (confirm("¿Deseas reemplazar la sesión actual con los datos cargados de este archivo?")) {
+        stopClockLoop();
+        SwimStore.state.heatsData = sanitizeLoadedHeats(parsed.heatsData);
+        const sortedIds = getSortedHeatIds();
+        SwimStore.state.currentHeatId = SwimStore.state.heatsData[parsed.currentHeatId]
+          ? parseInt(parsed.currentHeatId, 10)
+          : sortedIds[0];
+        SwimStore.state.totalHeatsCount = Math.max(
+          parseInt(parsed.totalHeatsCount, 10) || 0,
+          ...sortedIds,
+          1
+        );
+        SwimStore.state.activeLanes = Math.max(1, parseInt(parsed.activeLanes, 10) || 6);
+        SwimStore.state.tournamentName = typeof parsed.tournamentName === "string" ? parsed.tournamentName : "Torneo";
+        SwimStore.state.sessionType = typeof parsed.sessionType === "string" ? parsed.sessionType : "Finales";
+        SwimStore.state.coachName = typeof parsed.coachName === "string" ? parsed.coachName : "Juan Albarracin";
+        SwimStore.state.cardIdCounter = parseInt(parsed.cardIdCounter, 10) || 0;
+
+        ensureLaneOptionExists(SwimStore.state.activeLanes);
+        document.getElementById("input-tournament-name").value = SwimStore.state.tournamentName;
+        document.getElementById("input-session-type").value = SwimStore.state.sessionType;
+        document.getElementById("input-coach").value = SwimStore.state.coachName;
+        updateMetaDisplays();
+        renderHeatSelectOptions();
+        document.getElementById("heat-select").value = SwimStore.state.currentHeatId;
+        loadHeatState(SwimStore.state.currentHeatId);
+        autoSaveToStorage(true, true);
+        alert("¡Sesión cargada con éxito!");
+      }
+    } catch (err) {
+      alert("Error al leer el archivo JSON de sesión.");
+      console.error(err);
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = "";
+}
+
+/* ============================================================================
+ * 11. INICIALIZACIÓN Y EVENTOS GLOBALES
+ * ============================================================================ */
+async function initApp() {
+  setupHeatSelectDeleteEvents();
+
+  try {
+    await initIndexedDB();
+  } catch (err) {
+    console.error("Fallo al iniciar IndexedDB", err);
+  }
+
+  const bigBtn = document.getElementById("big-button-container");
+  bigBtn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    handleBigButtonClick();
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      document.querySelectorAll(".modal.open").forEach(m => m.classList.remove("open"));
+      SwimStore.state.activeModalPhotoIndex = null;
+    }
+  });
+
+  window.addEventListener("beforeunload", () => {
+    if (window.isClearingData) return;
+    autoSaveToStorage(false);
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      autoSaveToStorage(false);
+    } else if (SwimStore.state.hasUnsyncedChanges) {
+      syncWithCloudBidirectional();
+    }
+  });
+
+  setInterval(() => {
+    const h = SwimStore.state.heatsData[SwimStore.state.currentHeatId];
+    if (h && h.isRunning) {
+      autoSaveToStorage(false);
+    }
+  }, 15000);
+
+  setInterval(() => {
+    if (!document.hidden) {
+      syncWithCloudBidirectional();
+    }
+  }, 30000);
+
+  const savedState = await loadStateFromIDB();
+  if (savedState) {
+    try {
+      SwimStore.state.heatsData = sanitizeLoadedHeats(savedState.heatsData || {});
+      SwimStore.state.activeLanes = Math.max(1, parseInt(savedState.activeLanes, 10) || 6);
+      SwimStore.state.tournamentName = typeof savedState.tournamentName === "string" ? savedState.tournamentName : "Torneo";
+      SwimStore.state.sessionType = savedState.sessionType || "Finales";
+      SwimStore.state.coachName = typeof savedState.coachName === "string" ? savedState.coachName : "Juan Albarracin";
+      SwimStore.state.googleWebAppUrl = isValidHttpsUrl(savedState.googleWebAppUrl)
+        ? savedState.googleWebAppUrl.trim()
+        : CONFIG_MASTER_URL;
+      SwimStore.state.cardIdCounter = parseInt(savedState.cardIdCounter, 10) || 0;
+      SwimStore.state.hasUnsyncedChanges = Boolean(savedState.hasUnsyncedChanges);
+
+      if (Object.keys(SwimStore.state.heatsData).length === 0) {
+        SwimStore.state.heatsData[1] = createEmptyHeatState("Prueba 1", 2);
+        SwimStore.state.currentHeatId = 1;
+        SwimStore.state.totalHeatsCount = 1;
+      } else {
+        const sortedIds = getSortedHeatIds();
+        SwimStore.state.totalHeatsCount = Math.max(
+          parseInt(savedState.totalHeatsCount, 10) || 0,
+          ...sortedIds,
+          1
+        );
+        SwimStore.state.currentHeatId = SwimStore.state.heatsData[savedState.currentHeatId]
+          ? parseInt(savedState.currentHeatId, 10)
+          : sortedIds[0];
+      }
+
+      ensureLaneOptionExists(SwimStore.state.activeLanes);
+      document.getElementById("input-tournament-name").value = SwimStore.state.tournamentName;
+      document.getElementById("input-session-type").value = SwimStore.state.sessionType;
+      document.getElementById("input-coach").value = SwimStore.state.coachName;
+      document.getElementById("input-webapp-url").value = SwimStore.state.googleWebAppUrl;
+
+      updateMetaDisplays();
+      renderHeatSelectOptions();
+      document.getElementById("heat-select").value = SwimStore.state.currentHeatId;
+      loadHeatState(SwimStore.state.currentHeatId);
+      updateSyncDotState(SwimStore.state.hasUnsyncedChanges ? "pending" : "synced");
+
+      if (SwimStore.state.hasUnsyncedChanges && navigator.onLine) {
+        syncWithCloudBidirectional();
+      }
+      return;
+    } catch (e) {
+      console.error("Error al procesar estado desde IndexedDB", e);
+    }
+  }
+
+  updateMetaDisplays();
+  document.getElementById("input-tournament-name").value = SwimStore.state.tournamentName;
+  document.getElementById("input-session-type").value = SwimStore.state.sessionType;
+  document.getElementById("input-coach").value = SwimStore.state.coachName;
+  document.getElementById("input-webapp-url").value = CONFIG_MASTER_URL;
+  SwimStore.state.googleWebAppUrl = CONFIG_MASTER_URL;
+  SwimStore.state.heatsData[1] = createEmptyHeatState("Prueba 1", 2);
+  renderHeatSelectOptions();
+  document.getElementById("heat-select").value = 1;
+  loadHeatState(1);
+}
+
+/* ============================================================================
+ * 12. CONTROL DE ZOOM Y PAN PARA MODAL DE IMAGEN
+ * ============================================================================ */
+const imageModalBox = document.getElementById("image-modal").querySelector(".modal-content");
+const previewImage = document.getElementById("full-image-preview");
 
 function setImgTransform() {
   previewImage.style.transform = `translate(${imgPointX}px, ${imgPointY}px) scale(${imgScale})`;
 }
 
-imageModalBox.addEventListener('wheel', (e) => {
-  if (!document.getElementById('image-modal').classList.contains('open')) return;
+imageModalBox.addEventListener("wheel", (e) => {
+  if (!document.getElementById("image-modal").classList.contains("open")) return;
   e.preventDefault();
   const xs = (e.clientX - imgPointX) / imgScale;
   const ys = (e.clientY - imgPointY) / imgScale;
-  const delta = (e.wheelDelta ? e.wheelDelta : -e.deltaY);
-  (delta > 0) ? (imgScale *= 1.2) : (imgScale /= 1.2);
-  if (imgScale <= 1) { imgScale = 1; imgPointX = 0; imgPointY = 0; }
-  else { imgPointX = e.clientX - xs * imgScale; imgPointY = e.clientY - ys * imgScale; }
+  const delta = e.wheelDelta ? e.wheelDelta : -e.deltaY;
+  imgScale = delta > 0 ? Math.min(6, imgScale * 1.2) : Math.max(1, imgScale / 1.2);
+  if (imgScale <= 1) {
+    imgScale = 1;
+    imgPointX = 0;
+    imgPointY = 0;
+  } else {
+    imgPointX = e.clientX - xs * imgScale;
+    imgPointY = e.clientY - ys * imgScale;
+  }
   setImgTransform();
 }, { passive: false });
 
-imageModalBox.addEventListener('mousedown', (e) => {
+imageModalBox.addEventListener("mousedown", (e) => {
   if (imgScale > 1) {
     e.preventDefault();
     imgStart = { x: e.clientX - imgPointX, y: e.clientY - imgPointY };
@@ -2426,40 +2793,52 @@ imageModalBox.addEventListener('mousedown', (e) => {
   }
 });
 
-window.addEventListener('mouseup', () => { imgPanning = false; });
-window.addEventListener('mousemove', (e) => {
-  if (!imgPanning || imgScale <= 1 || !document.getElementById('image-modal').classList.contains('open')) return;
+window.addEventListener("mouseup", () => { imgPanning = false; });
+window.addEventListener("mousemove", (e) => {
+  if (!imgPanning || imgScale <= 1 || !document.getElementById("image-modal").classList.contains("open")) return;
   e.preventDefault();
-  imgPointX = (e.clientX - imgStart.x);
-  imgPointY = (e.clientY - imgStart.y);
+  imgPointX = e.clientX - imgStart.x;
+  imgPointY = e.clientY - imgStart.y;
   setImgTransform();
 });
 
-imageModalBox.addEventListener('touchstart', (e) => {
-  if (!document.getElementById('image-modal').classList.contains('open')) return;
+imageModalBox.addEventListener("touchstart", (e) => {
+  if (!document.getElementById("image-modal").classList.contains("open")) return;
   if (e.touches.length === 2) {
     e.preventDefault();
-    imgInitialPinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    imgInitialPinchDist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
   } else if (e.touches.length === 1 && imgScale > 1) {
     imgStart = { x: e.touches[0].clientX - imgPointX, y: e.touches[0].clientY - imgPointY };
     imgPanning = true;
   }
 }, { passive: false });
 
-imageModalBox.addEventListener('touchmove', (e) => {
-  if (!document.getElementById('image-modal').classList.contains('open')) return;
+imageModalBox.addEventListener("touchmove", (e) => {
+  if (!document.getElementById("image-modal").classList.contains("open")) return;
   e.preventDefault();
   if (e.touches.length === 2) {
-    const currentDistance = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    const currentDistance = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
     const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
     const cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
     const xs = (cx - imgPointX) / imgScale;
     const ys = (cy - imgPointY) / imgScale;
     if (imgInitialPinchDist > 0) {
-      imgScale *= (currentDistance / imgInitialPinchDist);
+      imgScale = Math.min(6, Math.max(1, imgScale * (currentDistance / imgInitialPinchDist)));
       imgInitialPinchDist = currentDistance;
-      if (imgScale <= 1) { imgScale = 1; imgPointX = 0; imgPointY = 0; }
-      else { imgPointX = cx - xs * imgScale; imgPointY = cy - ys * imgScale; }
+      if (imgScale <= 1) {
+        imgScale = 1;
+        imgPointX = 0;
+        imgPointY = 0;
+      } else {
+        imgPointX = cx - xs * imgScale;
+        imgPointY = cy - ys * imgScale;
+      }
       setImgTransform();
     }
   } else if (e.touches.length === 1 && imgPanning && imgScale > 1) {
@@ -2469,64 +2848,65 @@ imageModalBox.addEventListener('touchmove', (e) => {
   }
 }, { passive: false });
 
-imageModalBox.addEventListener('touchend', () => {
+imageModalBox.addEventListener("touchend", () => {
   imgInitialPinchDist = 0;
   imgPanning = false;
 });
 
+/* ============================================================================
+ * 13. REGISTRO Y ACTUALIZACIÓN DEL SERVICE WORKER (PWA)
+ * ============================================================================ */
 (function () {
-  if (!('serviceWorker' in navigator)) return;
+  if (!("serviceWorker" in navigator)) return;
 
-  const updateBanner = document.getElementById('sw-update-banner');
-  const reloadBtn = document.getElementById('sw-reload-btn');
+  const updateBanner = document.getElementById("sw-update-banner");
+  const reloadBtn = document.getElementById("sw-reload-btn");
   let waitingWorker = null;
   let reloadingOnce = false;
 
   function showUpdatePrompt(worker) {
     waitingWorker = worker;
-    if (updateBanner) updateBanner.style.display = 'flex';
+    if (updateBanner) updateBanner.style.display = "flex";
   }
 
   function bindInstallingWorker(worker) {
     if (!worker) return;
-    worker.addEventListener('statechange', () => {
-      if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+    worker.addEventListener("statechange", () => {
+      if (worker.state === "installed" && navigator.serviceWorker.controller) {
         showUpdatePrompt(worker);
       }
     });
   }
 
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (reloadingOnce) return;
     reloadingOnce = true;
-    if (typeof saveCurrentHeatState === 'function') saveCurrentHeatState();
-    if (typeof autoSaveToStorage === 'function') autoSaveToStorage();
+    if (typeof autoSaveToStorage === "function") autoSaveToStorage(false);
     window.location.reload();
   });
 
   if (reloadBtn) {
-    reloadBtn.addEventListener('click', () => {
-      if (typeof saveCurrentHeatState === 'function') saveCurrentHeatState();
-      if (typeof autoSaveToStorage === 'function') autoSaveToStorage();
-      if (waitingWorker) waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+    reloadBtn.addEventListener("click", () => {
+      if (typeof autoSaveToStorage === "function") autoSaveToStorage(false);
+      if (waitingWorker) waitingWorker.postMessage({ type: "SKIP_WAITING" });
       else window.location.reload();
     });
   }
 
-  window.addEventListener('load', async () => {
+  window.addEventListener("load", async () => {
     try {
-      const registration = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+      const registration = await navigator.serviceWorker.register("./sw.js", { scope: "./" });
       if (registration.waiting && navigator.serviceWorker.controller) {
         showUpdatePrompt(registration.waiting);
       }
-      registration.addEventListener('updatefound', () => {
+      registration.addEventListener("updatefound", () => {
         bindInstallingWorker(registration.installing);
       });
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') registration.update().catch(() => {});
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") registration.update().catch(() => {});
       });
     } catch (err) {
-      console.warn('Fallo en el registro del ServiceWorker:', err);
+      console.warn("Fallo en el registro del ServiceWorker:", err);
     }
   });
 })();
